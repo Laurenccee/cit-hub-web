@@ -9,6 +9,7 @@ import EventCover from "./EventCover";
 interface EventImageProps {
   event: Pick<EventItem, "title" | "image_url" | "image_alt" | "cover">;
   className?: string;
+  imgClassName?: string;
   rounded?: string;
   priority?: boolean;
   sizes?: string;
@@ -22,6 +23,7 @@ interface EventImageProps {
 export default function EventImage({
   event,
   className,
+  imgClassName,
   rounded = "rounded-none",
   priority = false,
   sizes = "(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw",
@@ -40,7 +42,7 @@ export default function EventImage({
         fill
         priority={priority}
         sizes={sizes}
-        className="object-cover"
+        className={cn("object-cover", imgClassName)}
         onError={() => setFailed(true)}
       />
     </div>

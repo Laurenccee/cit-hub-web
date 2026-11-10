@@ -1,8 +1,12 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
+import { createClient } from '@/lib/supabase/server';
 import { getAuthorizedAdmin } from '@/actions';
 import { runMutation } from '@/actions/mutation';
+import { deleteStorageFileAction } from '@/actions/image';
 import { ROUTES } from '@/utils/constants/routes';
+import { getErrorMessage } from '@/utils/errors';
 import { EventSchema, type EventFormData } from '../schema/event';
 import type { CreateEventResult } from '../types';
 
@@ -52,4 +56,73 @@ export async function createEventAction(
       return { error, extra: { eventId: event?.id } };
     },
   });
+}
+
+/**
+ * Update an existing event.
+ */
+export async function updateEventAction(
+  eventId: string,
+  values: EventFormData,
+  imageUrl?: string | null,
+): Promise<CreateEventResult> {
+  return runMutation({
+    values,
+    schema: EventSchema,
+    authorize: getAuthorizedAdmin,
+    revalidate: [ROUTES.EVENTS, { path: `${ROUTES.EVENTS}/[slug]`, type: 'page' }],
+    unauthorizedMessage: 'Forbidden: Admin only',
+    invalidMessage: 'Validation failed',
+    failureMessage: 'Failed to update event',
+    conflictMessage: 'An event with this slug already exists',
+    execute: async (data, { supabase, userId }) => {
+      const payload: Record<string, unknown> = {
+        ...toEventPayload(data, imageUrl),
+        updated_by: userId,
+      };
+      // Keep existing image if no new one was provided
+      if (imageUrl === undefined) {
+        delete payload.image_url;
+      }
+      const { data: event, error } = await supabase
+        .from('events')
+        .update(payload)
+        .eq('id', eventId)
+        .select('id')
+        .single();
+      return { error, extra: { eventId: event?.id } };
+    },
+  });
+}
+
+/**
+ * Fetch categories for event dialogs.
+ */
+export async function getEventCategoriesAction() {
+  const supabase = await createClient();
+  const { data } = await supabase.from('event_categories').select('*').order('label', { ascending: true });
+  return (data ?? []) as import('../types').EventCategory[];
+}
+
+/**
+ * Delete an event.
+ */
+export async function deleteEventAction(eventId: string) {
+  const authorized = await getAuthorizedAdmin();
+  if (!authorized) return { success: false as const, message: 'Forbidden: Admin only' };
+
+  const supabase = await createClient();
+  try {
+    const { data: eventRow } = await supabase.from('events').select('image_url').eq('id', eventId).single();
+    if (eventRow?.image_url) {
+      await deleteStorageFileAction(eventRow.image_url, 'event-images');
+    }
+    const { error } = await supabase.from('events').delete().eq('id', eventId);
+    if (error) throw error;
+
+    revalidatePath(ROUTES.EVENTS);
+    return { success: true as const, message: 'Event successfully deleted.' };
+  } catch (error) {
+    return { success: false as const, message: getErrorMessage(error, 'An unexpected error occurred.') };
+  }
 }

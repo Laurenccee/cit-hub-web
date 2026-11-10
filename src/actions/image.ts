@@ -1,6 +1,6 @@
 'use server';
 
-import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import type { UploadActionResult } from '@/types/action';
 import { getErrorMessage } from '@/utils/errors';
 import { getAuthenticatedUser, getAuthorizedAdmin, getAuthorizedUser } from '.';
@@ -37,9 +37,17 @@ function getStoragePath(publicUrl: string): string | null {
 
 /**
  * Base Core engine to manage single uploads and clean up detached file pointers safely.
+ *
+ * Storage writes go through the service-role client on purpose: every exported
+ * handler authorizes the caller first (`getAuthenticatedUser` /
+ * `getAuthorizedUser` / `getAuthorizedAdmin`), so the permission check already
+ * happened. Using the user-scoped client here would additionally require
+ * per-bucket `storage.objects` policies, and a newly created bucket (e.g.
+ * `event-images`) without them fails with "new row violates row-level security
+ * policy" even though the caller is allowed to manage the content.
  */
 async function uploadStorageFile({ bucket, folderId, prefix, file, oldFilePath }: UploadConfig): Promise<string> {
-    const supabase = await createClient();
+    const supabase = createAdminClient();
     const ext = file.name.split('.').pop() || 'jpg';
 
     // Using an isolated timestamped naming format to bypass client cache invalidation locks
@@ -157,7 +165,7 @@ export async function deleteStorageFileAction(url: string, bucket: string) {
         const path = getStoragePath(url);
         if (!path) return { success: false, message: 'Invalid asset URL structure.' };
 
-        const supabase = await createClient();
+        const supabase = createAdminClient();
         const { error } = await supabase.storage.from(bucket).remove([path]);
 
         if (error) return { success: false, message: error.message };

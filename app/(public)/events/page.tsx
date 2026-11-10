@@ -1,15 +1,12 @@
 import EventHero from "@/features/events/components/EventHero";
 import EventsListing from "@/features/events/components/EventsListing";
-import CreateEventButton from "@/features/events/components/CreateEventButton";
+import { EventsWireTicker } from "@/features/events/components/EventsWireTicker";
 import {
   getEventsPageData,
   GetEventAttendance,
   GetEventCategories,
 } from "@/features/events/action/queries";
 import { EventAttendance } from "@/features/events/types";
-import { Card, CardContent } from "@/components/ui/card";
-import { Calendar } from "lucide-react";
-import { PageContainer, PageHeader, PageSection } from "@/components/layouts/PageLayout";
 
 export default async function EventsPage() {
   const [{ featuredEvent, events }, { data: categories }] = await Promise.all([
@@ -22,34 +19,66 @@ export default async function EventsPage() {
     ? await GetEventAttendance(heroEvent.id)
     : { present: 0, departed: 0, total: 0, recent: [] };
 
+  const todayFormatted = new Date().toLocaleDateString("en-US", {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  }).toUpperCase();
+
   return (
-    <PageSection>
-      <PageContainer className="gap-8">
+    <div className="flex flex-col">
+      <EventsWireTicker events={events} todayFormatted={todayFormatted} />
+
+      <header className="max-w-7xl mx-auto w-full px-4 sm:px-8 pt-5 pb-2">
+        <div className="flex justify-between items-center text-[11px] font-teletype tracking-widest uppercase border-b border-foreground pb-1 mb-2 text-muted-foreground">
+          <div>CIT HUB</div>
+          <div className="font-bold text-primary hidden sm:block">
+            AKLAN STATE UNIVERSITY — COLLEGE OF INDUSTRIAL TECHNOLOGY
+          </div>
+          <div>BULETTIN</div>
+        </div>
+
+        <div className="text-center py-2 border-b-4 border-foreground">
+          <div className="flex items-center justify-center gap-3 mb-1">
+            <span className="h-0.5 bg-foreground w-16 hidden sm:block" />
+            <span className="font-teletype text-xs uppercase tracking-[0.3em] text-primary font-bold">
+              FORGING INNOVATION &amp; TECHNOLOGY
+            </span>
+            <span className="h-0.5 bg-foreground w-16 hidden sm:block" />
+          </div>
+          <h1 className="text-6xl sm:text-7xl md:text-8xl lg:text-9xl font-grotesque font-bold uppercase tracking-tight text-foreground leading-none my-0">
+            The CIT TIMELINE
+          </h1>
+          <div className="flex items-center justify-between text-xs font-teletype uppercase mt-2 pt-1 border-t border-foreground text-muted-foreground">
+            <span>Pioneers</span>
+            <span className="font-bold tracking-wider text-primary hidden sm:block">
+              CAMPUS EVENTS, TECHNICAL EXPOS &amp; ACADEMIC ARTICLES
+            </span>
+            <span>{todayFormatted}</span>
+          </div>
+        </div>
+      </header>
+
+      <main className="max-w-7xl mx-auto w-full px-4 sm:px-8 py-6 space-y-8">
         {heroEvent ? (
           <EventHero event={heroEvent} attendance={heroAttendance} />
         ) : (
-          <Card className="border-dashed bg-card/80 py-12 text-center">
-            <CardContent className="flex flex-col items-center gap-3">
-              <Calendar className="h-12 w-12 text-muted-foreground/50" />
-              <h2 className="text-subtitle text-foreground">No events yet</h2>
-              <p className="max-w-md text-sm text-muted-foreground">
-                There are no published events at the moment. Check back soon or
-                create a new event to get started.
-              </p>
-            </CardContent>
-          </Card>
+          <div className="border-4 border-foreground bg-card p-12 text-center press-shadow-heavy">
+            <div className="inline-block border border-foreground px-3 py-0.5 font-teletype text-2xs font-bold uppercase tracking-widest text-primary mb-3">
+              CAMPUS NOTICE
+            </div>
+            <h2 className="font-grotesque text-3xl font-bold uppercase text-foreground mb-2">
+              NO CAMPUS EVENTS PUBLISHED
+            </h2>
+            <p className="font-press-serif text-muted-foreground max-w-md mx-auto italic text-sm">
+              There are no published events currently scheduled. Check back soon for upcoming seminars, workshops, and college activities.
+            </p>
+          </div>
         )}
 
-        <div className="flex flex-col gap-5">
-          <PageHeader
-            title="Campus Events"
-            description="Stay updated with the latest events, workshops, and activities across the CIT community."
-            actions={<CreateEventButton categories={categories} />}
-          />
-
-          <EventsListing events={events} />
-        </div>
-      </PageContainer>
-    </PageSection>
+        <EventsListing events={events} categories={categories ?? []} />
+      </main>
+    </div>
   );
 }

@@ -12,27 +12,34 @@ import { Controller } from "react-hook-form";
 import { Loader2, Calendar, MapPin, Image as ImageIcon } from "lucide-react";
 import ComboboxField from "@/components/shared/forms/ComboboxField";
 import ImageDropzone from "@/components/shared/media/ImageDropzone";
-import type { EventCategory } from "../types";
+import type { EventCategory, EventItem } from "../types";
 import { useEventForm } from "../hooks/useEventForm";
 
 interface CreateEventDialogBodyProps {
   categories: EventCategory[];
+  event?: EventItem;
+  mode?: "create" | "update";
   onClose: () => void;
+  onSuccess?: () => void;
 }
 
 export default function CreateEventDialogBody({
   categories,
+  event,
+  mode = "create",
   onClose,
+  onSuccess,
 }: CreateEventDialogBodyProps) {
   const imageBlobRef = useRef<Blob | null>(null);
 
   const {
     control,
     isPending,
+    isEditMode,
     formState: { errors },
     syncSlug,
     onSubmit,
-  } = useEventForm({ onClose });
+  } = useEventForm({ event, mode, onClose, onSuccess });
 
   return (
     <form
@@ -58,7 +65,7 @@ export default function CreateEventDialogBody({
           <ImageDropzone
             variant="news"
             inputId="event-image"
-            initialUrl={undefined}
+            initialUrl={event?.image_url ?? undefined}
             onFile={(blob) => {
               imageBlobRef.current = blob;
             }}
@@ -148,26 +155,32 @@ export default function CreateEventDialogBody({
                     {...field}
                     onChange={(e) => field.onChange(e.target.value)}
                     placeholder="auto-generated"
-                    className="pl-24 h-10"
-                    disabled
+                    className={`pl-20 ${
+                      errors.slug
+                        ? "border-destructive focus-visible:ring-destructive"
+                        : ""
+                    }`}
+                    aria-invalid={!!errors.slug}
                   />
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  Auto-generated from title
-                </p>
+                {errors.slug && (
+                  <p className="text-xs text-destructive">
+                    {errors.slug.message}
+                  </p>
+                )}
               </div>
             )}
           />
 
           <ComboboxField
             name="categoryId"
-            label="Category *"
             control={control}
+            label="Category *"
+            placeholder="Select category"
+            searchPlaceholder="Search categories..."
             options={categories}
             valueKey="id"
             labelKey="label"
-            placeholder="Select category"
-            searchPlaceholder="Search categories..."
             error={errors.categoryId?.message}
           />
         </div>
@@ -178,18 +191,26 @@ export default function CreateEventDialogBody({
           render={({ field }) => (
             <div className="space-y-1.5">
               <Label htmlFor="description" className="text-sm font-medium">
-                Description (HTML)
+                Short Description
               </Label>
               <Textarea
                 id="description"
                 {...field}
                 onChange={(e) => field.onChange(e.target.value)}
-                rows={6}
-                placeholder="Full event description with HTML formatting..."
+                placeholder="Brief summary displayed on event cards..."
+                rows={3}
+                className={
+                  errors.description
+                    ? "border-destructive focus-visible:ring-destructive"
+                    : ""
+                }
+                aria-invalid={!!errors.description}
               />
-              <p className="text-xs text-muted-foreground">
-                Supports basic HTML: p, h3, ul, ol, a, strong, em
-              </p>
+              {errors.description && (
+                <p className="text-xs text-destructive">
+                  {errors.description.message}
+                </p>
+              )}
             </div>
           )}
         />
@@ -377,10 +398,10 @@ export default function CreateEventDialogBody({
           {isPending ? (
             <>
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              Creating...
+              {isEditMode ? "Saving..." : "Creating..."}
             </>
           ) : (
-            "Create Event"
+            isEditMode ? "Save Changes" : "Create Event"
           )}
         </Button>
       </DialogFooter>

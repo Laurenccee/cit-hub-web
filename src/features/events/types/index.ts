@@ -121,6 +121,8 @@ export interface LastTapResult {
 export type CreateEventResult = ActionResult<{ eventId?: string }>;
 
 export interface UseEventFormProps {
+  event?: EventItem;
+  mode?: 'create' | 'update';
   onSuccess?: () => void;
   onClose?: () => void;
 }

@@ -5,7 +5,7 @@ import { useForm, type UseFormSetError } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { EventSchema, type EventFormData } from "../schema/event";
-import { createEventAction } from "../action/create-event";
+import { createEventAction, updateEventAction } from "../action/create-event";
 import { deleteStorageFileAction, uploadEventImageAction } from "@/actions/image";
 import type { UseEventFormProps } from "../types";
 
@@ -16,6 +16,19 @@ function slugify(text: string): string {
     .replace(/[^\w\s-]/g, "")
     .replace(/[\s_-]+/g, "-")
     .replace(/^-+|-+$/g, "");
+}
+
+function toDateTimeLocalString(dateStr?: string | null): string {
+  if (!dateStr) return "";
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const year = d.getFullYear();
+  const month = pad(d.getMonth() + 1);
+  const day = pad(d.getDate());
+  const hours = pad(d.getHours());
+  const minutes = pad(d.getMinutes());
+  return `${year}-${month}-${day}T${hours}:${minutes}`;
 }
 
 type CoverUpload =
@@ -48,20 +61,19 @@ function applyFieldErrors(
   });
 }
 
-async function reportCreateFailure(
+async function reportFailure(
   result: { message?: string; fieldErrors?: Record<string, string[]> },
   imageUrl: string | undefined,
   setError: UseFormSetError<EventFormData>,
+  isEditMode: boolean,
 ) {
-  // Roll back the uploaded cover image so a failed insert does not
-  // leave an orphaned file in storage.
   if (imageUrl) {
     await deleteStorageFileAction(imageUrl, "event-images");
   }
   if (result.fieldErrors) {
     applyFieldErrors(result.fieldErrors, setError);
   }
-  toast.error(result.message ?? "Failed to create event");
+  toast.error(result.message ?? `Failed to ${isEditMode ? "update" : "create"} event`);
 }
 
 function errorMessage(err: unknown) {
@@ -69,41 +81,36 @@ function errorMessage(err: unknown) {
 }
 
 /**
- * Form hook for the Create Event dialog. Mirrors the pattern of
- * useStudentForm: owns RHF + zodResolver + useTransition + toast + action
- * call. The component becomes a pure presentation layer.
+ * Form hook for the Create/Edit Event dialog.
  */
-export function useEventForm({ onSuccess, onClose }: UseEventFormProps) {
+export function useEventForm({ event, mode = "create", onSuccess, onClose }: UseEventFormProps = {}) {
   const [isPending, startTransition] = useTransition();
+  const isEditMode = mode === "update" && Boolean(event);
 
   const form = useForm<EventFormData>({
     resolver: zodResolver(EventSchema),
     defaultValues: {
-      title: "",
-      slug: "",
-      description: "",
-      location: "",
-      startDate: "",
-      endDate: "",
-      categoryId: "",
-      imageAlt: "",
-      isPublished: false,
-      isFeatured: false,
+      title: event?.title ?? "",
+      slug: event?.slug ?? "",
+      description: event?.description ?? event?.content ?? "",
+      location: event?.location ?? "",
+      startDate: toDateTimeLocalString(event?.start_date),
+      endDate: toDateTimeLocalString(event?.end_date),
+      categoryId: event?.category_id ?? "",
+      imageAlt: event?.image_alt ?? "",
+      isPublished: event?.is_published ?? false,
+      isFeatured: event?.is_featured ?? false,
     },
   });
 
   const { control, handleSubmit, setValue, reset, formState } = form;
 
   function syncSlug(title: string) {
-    setValue("slug", slugify(title), { shouldValidate: false });
+    if (!isEditMode) {
+      setValue("slug", slugify(title), { shouldValidate: false });
+    }
   }
 
-  /**
-   * Submit handler. Receives a validated EventFormData object from RHF.
-   * The cover image is uploaded first through `uploadEventImageAction` (the
-   * same FormData flow used by useStudentForm/usePersonnelForm/useNewsForm) and
-   * the resulting public URL is passed to the action.
-   */
   const onSubmit = (imageBlobRef: React.RefObject<Blob | null>) =>
     handleSubmit((data: EventFormData) => {
       startTransition(async () => {
@@ -115,15 +122,17 @@ export function useEventForm({ onSuccess, onClose }: UseEventFormProps) {
           }
           const imageUrl = upload.url;
 
-          const result = await createEventAction(data, imageUrl);
+          const result = isEditMode
+            ? await updateEventAction(event!.id, data, imageUrl)
+            : await createEventAction(data, imageUrl);
 
           if (!result.success) {
-            await reportCreateFailure(result, imageUrl, form.setError);
+            await reportFailure(result, imageUrl, form.setError, isEditMode);
             return;
           }
 
-          toast.success("Event created successfully!");
-          reset();
+          toast.success(isEditMode ? "Event updated successfully!" : "Event created successfully!");
+          if (!isEditMode) reset();
           onSuccess?.();
           onClose?.();
         } catch (err) {
@@ -135,6 +144,7 @@ export function useEventForm({ onSuccess, onClose }: UseEventFormProps) {
   return {
     control,
     isPending,
+    isEditMode,
     formState,
     syncSlug,
     onSubmit,

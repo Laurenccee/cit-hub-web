@@ -12,28 +12,33 @@ import { toast } from "sonner";
 import { usePathname, useRouter } from "next/navigation";
 import { signOutAction } from "@/features/auth/action";
 import { ROUTES } from "@/utils/constants/routes";
-import { ArrowRight, LogOut } from "lucide-react";
+import { ArrowRight, LogOut, Bell } from "lucide-react";
 
 function HeaderShell({ children }: { children: React.ReactNode }) {
   return (
-    <header className="sticky top-0 z-50 w-full border-b bg-background/95 px-4 py-3 backdrop-blur md:px-8">
-      <div className="mx-auto flex max-w-7xl items-center justify-between">{children}</div>
+    <header className="sticky top-0 z-50 w-full border-b-2 border-foreground bg-card/95 backdrop-blur font-[family-name:var(--font-teletype)]">
+      <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-2.5 md:px-8">
+        {children}
+      </div>
     </header>
   );
 }
 
 function BrandMark({ withText = true }: { withText?: boolean }) {
   return (
-    <Link href={ROUTES.HOME} className="flex items-center gap-3 transition-opacity hover:opacity-90">
-      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary">
-        <span className="text-xs font-bold text-primary-foreground">CIT</span>
-      </div>
+    <Link href={ROUTES.HOME} className="flex items-center gap-2.5 group transition-opacity">
+      {/* CIT badge chip — solid crimson, press-style */}
+      <span className="flex h-8 w-8 items-center justify-center bg-primary text-primary-foreground font-[family-name:var(--font-grotesque)] font-bold text-xs border border-foreground shadow-[1px_1px_0px_currentColor]">
+        CIT
+      </span>
       {withText && (
-        <div className="flex flex-col">
-          <span className="text-micro font-semibold uppercase tracking-wider text-muted-foreground">
-            Student Portal
+        <div className="flex flex-col leading-none">
+          <span className="font-[family-name:var(--font-grotesque)] font-bold uppercase tracking-wider text-sm text-foreground group-hover:text-primary transition-colors leading-tight">
+            CIT Academic Gateway
           </span>
-          <span className="text-sm font-semibold text-foreground">Academic Gateway</span>
+          <span className="text-[9px] uppercase tracking-widest text-muted-foreground leading-none mt-0.5">
+            Central Collegiate Portal
+          </span>
         </div>
       )}
     </Link>
@@ -42,25 +47,14 @@ function BrandMark({ withText = true }: { withText?: boolean }) {
 
 function AcademicYearBadge() {
   return (
-    <div className="hidden items-center gap-2 rounded-full bg-muted px-3 py-1.5 md:flex">
-      <span className="text-xs font-medium text-muted-foreground">AY 2025-2026</span>
-      <span className="text-muted-foreground/60">•</span>
-      <span className="text-xs font-medium text-muted-foreground">1st Sem</span>
-    </div>
+    <span className="hidden sm:inline-flex items-center gap-1 border border-foreground bg-secondary px-2 py-0.5 text-muted-foreground font-bold uppercase tracking-wider text-[10px]">
+      AY 2025–26
+    </span>
   );
 }
 
 function isSetupPath(pathname: string) {
   return pathname.startsWith("/personnel/setup") || pathname.startsWith("/student/setup");
-}
-
-function isPublicPath(pathname: string) {
-  return (
-    pathname === ROUTES.ROOT ||
-    pathname === ROUTES.SIGN_IN ||
-    pathname === ROUTES.FORGET_PASSWORD ||
-    pathname === ROUTES.RESET_PASSWORD
-  );
 }
 
 function useSignOut() {
@@ -71,7 +65,6 @@ function useSignOut() {
     startTransition(async () => {
       try {
         const result = await signOutAction();
-
         if (result?.success === false) {
           toast.error(result.message || "Logout failed");
           return;
@@ -95,14 +88,16 @@ function NavLinks({
   pathname: string;
 }) {
   return (
-    <nav className="hidden items-center gap-6 md:flex">
+    <nav className="hidden items-center md:flex border-l border-r border-border divide-x divide-border ml-2">
       {links.map(({ label, href }) => (
         <Link
           key={href}
           href={href}
           className={cn(
-            "text-sm transition-colors font-serif duration-200",
-            pathname === href ? "text-primary" : "text-muted-foreground hover:text-foreground",
+            "px-3 py-1 font-[family-name:var(--font-grotesque)] font-bold uppercase tracking-wider text-[11px] transition-colors",
+            pathname === href
+              ? "bg-primary text-primary-foreground"
+              : "text-muted-foreground hover:text-primary",
           )}
         >
           {label}
@@ -114,10 +109,14 @@ function NavLinks({
 
 function SignOutButton({ onSignOut, isPending }: { onSignOut: () => void; isPending: boolean }) {
   return (
-    <Button onClick={onSignOut} size="lg" className="gap-2" disabled={isPending}>
-      <span>Sign Out</span>
-      <LogOut className="h-4 w-4" />
-    </Button>
+    <button
+      onClick={onSignOut}
+      disabled={isPending}
+      className="hover:text-primary transition-colors flex items-center gap-1 font-bold text-[10px] uppercase tracking-wider text-muted-foreground"
+    >
+      <LogOut className="h-3.5 w-3.5" />
+      <span className="hidden sm:inline">Sign Out</span>
+    </button>
   );
 }
 
@@ -126,12 +125,12 @@ function SignInButton({ isPending }: { isPending: boolean }) {
   return (
     <Button
       onClick={() => router.push(ROUTES.SIGN_IN)}
-      size="lg"
-      className="gap-2"
+      size="sm"
+      className="gap-1.5 font-[family-name:var(--font-grotesque)] font-bold uppercase tracking-wider text-xs"
       disabled={isPending}
     >
-      <span>Sign In</span>
-      <ArrowRight className="h-4 w-4" />
+      Sign In
+      <ArrowRight className="h-3.5 w-3.5" />
     </Button>
   );
 }
@@ -146,7 +145,13 @@ function AuthAction({
   isPending: boolean;
 }) {
   return isAuthenticated ? (
-    <SignOutButton onSignOut={onSignOut} isPending={isPending} />
+    <>
+      <button className="relative p-1 hover:text-primary transition-colors" title="Notifications">
+        <Bell className="h-4 w-4" />
+      </button>
+      <div className="h-4 w-px bg-border" />
+      <SignOutButton onSignOut={onSignOut} isPending={isPending} />
+    </>
   ) : (
     <SignInButton isPending={isPending} />
   );
@@ -166,27 +171,6 @@ export default function NavigationBar() {
     />
   );
 
-  // Public pages: marketing-style navbar with an auth-aware call to action.
-  if (isPublicPath(pathname)) {
-    return (
-      <HeaderShell>
-        <BrandMark />
-        {navLinks}
-        <div className="flex items-center gap-4">
-          <AcademicYearBadge />
-          <ThemeToggle />
-          {authAction}
-        </div>
-        <MobileNav
-          onSignOut={handleSignOut}
-          isPending={isPending}
-          isAuthenticated={isAuthenticated}
-          role={role}
-        />
-      </HeaderShell>
-    );
-  }
-
   // Setup wizard: strip navigation, keep only brand and sign-out.
   if (isSetupPath(pathname)) {
     return (
@@ -200,23 +184,23 @@ export default function NavigationBar() {
     );
   }
 
-  // Default navbar: nav links and sign-out only for authenticated users,
-  // otherwise a sign-in call to action.
   return (
     <HeaderShell>
-      <BrandMark />
-      {isAuthenticated && navLinks}
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-6">
+        <BrandMark />
+        {isAuthenticated && navLinks}
+      </div>
+      <div className="flex items-center gap-3 text-[11px]">
         <AcademicYearBadge />
         <ThemeToggle />
         {authAction}
+        <MobileNav
+          onSignOut={handleSignOut}
+          isPending={isPending}
+          isAuthenticated={isAuthenticated}
+          role={role}
+        />
       </div>
-      <MobileNav
-        onSignOut={handleSignOut}
-        isPending={isPending}
-        isAuthenticated={isAuthenticated}
-        role={role}
-      />
     </HeaderShell>
   );
 }

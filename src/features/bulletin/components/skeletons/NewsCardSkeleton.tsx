@@ -1,22 +1,33 @@
-import { Card, CardHeader, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export default function NewsCardSkeleton() {
   return (
-    <Card className="pt-0 gap-8">
-      <Skeleton className="aspect-video w-full rounded-b-none" />
+    <div className="border-2 border-foreground bg-card flex flex-col press-shadow">
+      {/* Date slug banner skeleton */}
+      <div className="bg-foreground/80 h-8 border-b-2 border-foreground" />
 
-      <CardHeader className="gap-2 flex-1">
-        <Skeleton className="h-3 w-24" />
-        <Skeleton className="h-5 w-4/5" />
-        <Skeleton className="h-5 w-3/5" />
+      {/* Image skeleton */}
+      <div className="relative h-44 border-b-2 border-foreground bg-secondary/60">
+        <Skeleton className="absolute inset-0 rounded-none" />
+      </div>
+
+      {/* Body skeleton */}
+      <div className="flex flex-col flex-1 p-4 gap-3">
+        <Skeleton className="h-3 w-28" />
+        <Skeleton className="h-6 w-4/5" />
+        <Skeleton className="h-6 w-3/5" />
         <Skeleton className="h-4 w-full" />
         <Skeleton className="h-4 w-2/3" />
-      </CardHeader>
+        <div className="border-t border-b border-foreground py-2 space-y-1 bg-secondary/40 px-2 -mx-4">
+          <Skeleton className="h-3 w-3/4" />
+          <Skeleton className="h-3 w-1/2" />
+        </div>
+      </div>
 
-      <CardFooter className="flex self-end justify-end">
-        <Skeleton className="h-9 w-36" />
-      </CardFooter>
-    </Card>
+      {/* CTA skeleton */}
+      <div className="p-4 pt-3">
+        <Skeleton className="h-9 w-full rounded-none" />
+      </div>
+    </div>
   );
 }
