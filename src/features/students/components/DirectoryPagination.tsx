@@ -1,11 +1,13 @@
 "use client";
 
 import { useMemo } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { DirectoryPaginationProps } from "../types";
 
+/**
+ * Press folio pagination for the registry table: sheet number on the left,
+ * square prev / numbered / next controls on the right.
+ */
 export default function DirectoryPagination({
   showingFrom,
   showingTo,
@@ -15,15 +17,14 @@ export default function DirectoryPagination({
   onPageChange,
 }: DirectoryPaginationProps) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
-      <p className="text-sm text-muted-foreground">
-        Showing <span className="font-bold text-foreground">{showingFrom}</span>{" "}
-        to <span className="font-bold text-foreground">{showingTo}</span> of{" "}
+    <div className="flex flex-wrap items-center justify-between gap-3 px-3 py-2 font-teletype text-xs uppercase">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-muted-foreground">Section folio:</span>
         <span className="font-bold text-foreground">
-          {total.toLocaleString()}
-        </span>{" "}
-        students
-      </p>
+          Section S • Sheet {page} of {pageCount} ({showingFrom}–{showingTo} of{" "}
+          {total.toLocaleString()})
+        </span>
+      </div>
       <Pagination page={page} pageCount={pageCount} onChange={onPageChange} />
     </div>
   );
@@ -62,52 +63,50 @@ function Pagination({
   });
 
   return (
-    <nav className="flex items-center gap-1.5" aria-label="Student pages">
-      <Button
+    <nav className="flex items-center gap-1.5" aria-label="Student registry sheets">
+      <button
         type="button"
-        variant="outline"
-        size="sm"
         disabled={page === 1}
         onClick={() => onChange(Math.max(1, page - 1))}
-        className="h-8 gap-1 bg-card px-2.5 text-xs"
+        className="border-2 border-foreground px-3 py-1 font-bold transition-colors hover:bg-foreground hover:text-background disabled:cursor-not-allowed disabled:opacity-40"
       >
-        <ChevronLeft className="h-3.5 w-3.5" />
-        Prev
-      </Button>
+        ← Prev
+      </button>
       {items.map((item, i) =>
         item === "gap" ? (
-          <span key={`gap-${i}`} className="px-0.5 text-xs text-muted-foreground">
+          <span
+            key={`gap-${i}`}
+            className="px-0.5 text-xs text-muted-foreground"
+            aria-hidden="true"
+          >
             …
           </span>
         ) : (
-          <Button
+          <button
             key={item}
             type="button"
-            variant={item === page ? "default" : "outline"}
-            size="sm"
-            aria-label={`Page ${item}`}
+            aria-label={`Sheet ${item}`}
             aria-current={item === page ? "page" : undefined}
             onClick={() => onChange(item)}
             className={cn(
-              "h-8 min-w-8 px-2 text-xs",
-              item === page ? "bg-primary hover:bg-primary/90" : "bg-card",
+              "min-w-8 border-2 px-3 py-1 font-bold transition-colors",
+              item === page
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-foreground hover:bg-foreground hover:text-background",
             )}
           >
             {item}
-          </Button>
+          </button>
         ),
       )}
-      <Button
+      <button
         type="button"
-        variant="outline"
-        size="sm"
         disabled={page === pageCount}
         onClick={() => onChange(Math.min(pageCount, page + 1))}
-        className="h-8 gap-1 bg-card px-2.5 text-xs"
+        className="border-2 border-foreground px-3 py-1 font-bold transition-colors hover:bg-foreground hover:text-background disabled:cursor-not-allowed disabled:opacity-40"
       >
-        Next
-        <ChevronRight className="h-3.5 w-3.5" />
-      </Button>
+        Next →
+      </button>
     </nav>
   );
 }

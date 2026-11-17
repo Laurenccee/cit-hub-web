@@ -96,7 +96,7 @@ export default function ComboboxField<TData, TFieldValues extends FieldValues>({
                 return (
                     <Field data-invalid={fieldState.invalid} className="w-full">
                         {label && (
-                            <FieldLabel className="text-sm text-foreground mb-1.5 block">{label}</FieldLabel>
+                            <FieldLabel className="mb-1.5 block">{label}</FieldLabel>
                         )}
 
                         <Popover open={open} onOpenChange={setOpen}>
@@ -107,7 +107,7 @@ export default function ComboboxField<TData, TFieldValues extends FieldValues>({
                                     aria-expanded={open}
                                     disabled={isControlDisabled}
                                     className={cn(
-                                        'w-full h-10 justify-between md:text-sm font-normal border-input border-2',
+                                        'w-full h-10 justify-between border-2 border-foreground',
                                         !field.value && 'text-muted-foreground',
                                         fieldState.invalid && 'border-destructive focus-visible:ring-destructive',
                                     )}

@@ -21,6 +21,8 @@ interface DeleteConfirmDialogProps {
     confirmLabel?: string;
     isPending: boolean;
     onConfirm: () => void;
+    /** Custom trigger; defaults to the compact destructive icon button. */
+    trigger?: ReactNode;
 }
 
 export function DeleteConfirmDialog({
@@ -31,13 +33,16 @@ export function DeleteConfirmDialog({
     confirmLabel = 'Delete',
     isPending,
     onConfirm,
+    trigger,
 }: DeleteConfirmDialogProps) {
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogTrigger asChild>
-                <Button variant="destructive" size="icon-lg">
-                    <Trash2 size={14} />
-                </Button>
+                {trigger ?? (
+                    <Button variant="destructive" size="icon-lg">
+                        <Trash2 size={14} />
+                    </Button>
+                )}
             </DialogTrigger>
             <DialogContent>
                 <DialogHeader>

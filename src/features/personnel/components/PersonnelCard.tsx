@@ -1,21 +1,18 @@
 "use client";
+
 import Image from "next/image";
-import { Building2, GraduationCap, Phone, ArrowRight } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { UserIcon } from "@hugeicons/core-free-icons";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Card } from "@/components/ui/card";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import type {
-  CardData,
   Designation,
   EducationEntry,
   PersonnelCardProps,
   Rank,
 } from "../types";
-import type { LucideIcon } from "lucide-react";
-import { HugeiconsIcon } from "@hugeicons/react";
-import { UserIcon } from "@hugeicons/core-free-icons";
-import Link from "next/link";
 
 function resolveName(
   embedded: { name: string } | null | undefined,
@@ -23,25 +20,6 @@ function resolveName(
   id: string | null | undefined,
 ) {
   return embedded?.name ?? list.find((item) => item.id === id)?.name ?? null;
-}
-
-function getRoleBadgeColor(designationName: string | null) {
-  const name = designationName?.toLowerCase() ?? "";
-  if (name.includes("head")) return "bg-primary";
-  if (name.includes("staff")) return "bg-muted-foreground";
-  return "bg-primary";
-}
-
-function PersonnelBadge({ designationName }: { designationName: string | null }) {
-  return (
-    <div className="absolute top-3 left-3 z-10">
-      <Badge
-        className={`${getRoleBadgeColor(designationName)} text-primary-foreground text-xs`}
-      >
-        {designationName || "Faculty"}
-      </Badge>
-    </div>
-  );
 }
 
 function PersonnelPhoto({
@@ -52,155 +30,53 @@ function PersonnelPhoto({
   alt: string;
 }) {
   return (
-    <div className="relative aspect-square bg-muted">
+    <div className="relative h-44 overflow-hidden border-b-2 border-foreground bg-foreground grayscale contrast-125">
       {url ? (
         <Image
           src={url}
           alt={alt}
           fill
           loading="eager"
-          className="object-cover transition-all"
-          sizes="(max-width: 640px) 100vw, (max-width: 1200px) 50vw, 280px"
+          className="object-cover"
+          sizes="(max-width: 640px) 100vw, (max-width: 1200px) 50vw, 380px"
         />
       ) : (
         <div className="absolute inset-0 flex items-center justify-center">
           <HugeiconsIcon
             icon={UserIcon}
-            className="text-muted-foreground/20 w-16 h-16"
+            className="h-14 w-14 text-background/30"
             strokeWidth={1.5}
           />
         </div>
       )}
+      <div className="press-halftone pointer-events-none absolute inset-0 opacity-40" />
     </div>
   );
 }
 
-function PersonnelNameBlock({
-  firstName,
-  lastName,
-  rankName,
-}: {
-  firstName: string;
-  lastName: string;
-  rankName: string | null;
-}) {
+function PersonName({ first, last }: { first: string; last: string }) {
+  if (!first && !last) return <Skeleton className="h-6 w-3/4" />;
   return (
-    <div className="flex flex-col gap-0.5">
-      {firstName || lastName ? (
-        <h3 className="text-sm font-semibold leading-snug text-foreground">
-          {firstName} {lastName}
-        </h3>
-      ) : (
-        <Skeleton className="h-4 w-3/4" />
-      )}
-
-      {rankName ? (
-        <p className="text-xs text-muted-foreground">{rankName}</p>
-      ) : (
-        <Skeleton className="h-3 w-2/3" />
-      )}
-    </div>
+    <h3 className="mb-2 font-grotesque text-2xl font-bold uppercase leading-tight tracking-tight text-foreground transition-colors">
+      {first} {last}
+    </h3>
   );
 }
 
-function EducationInstitution({ education }: { education: EducationEntry }) {
-  if (!education.institution) return null;
-  const showYear = !education.onGoing && education.yearGraduated;
-  return (
-    <p className="text-micro text-muted-foreground ml-4 leading-snug">
-      {education.institution}
-      {showYear ? `, ${education.yearGraduated}` : null}
-    </p>
-  );
-}
-
-function PersonnelEducationSummary({
-  education,
-}: {
-  education: EducationEntry | undefined;
-}) {
-  if (!education?.degree) {
-    return (
-      <div className="flex flex-col gap-1">
-        <Skeleton className="h-2.5 w-full" />
-        <Skeleton className="h-2.5 w-2/3" />
-      </div>
+/** One press-serif line summarising the highest academic credential on file. */
+function credentialLine(education: EducationEntry | undefined) {
+  if (!education?.degree) return null;
+  const parts = [
+    education.major ? `${education.degree} • ${education.major}` : education.degree,
+  ];
+  if (education.institution) {
+    parts.push(
+      education.onGoing || !education.yearGraduated
+        ? education.institution
+        : `${education.institution}, ${education.yearGraduated}`,
     );
   }
-  return (
-    <>
-      <p className="text-micro text-foreground leading-snug flex items-start gap-1">
-        <GraduationCap
-          className="size-3 mt-0.5 shrink-0 text-primary"
-          strokeWidth={1.5}
-        />
-        <span>
-          <strong>{education.degree}</strong>
-          {education.major && (
-            <span className="text-muted-foreground"> • {education.major}</span>
-          )}
-        </span>
-      </p>
-      <EducationInstitution education={education} />
-    </>
-  );
-}
-
-function PersonnelContactRow({
-  icon: Icon,
-  value,
-  skeletonClassName,
-}: {
-  icon: LucideIcon;
-  value: string | null | undefined;
-  skeletonClassName: string;
-}) {
-  const text = value?.trim();
-  if (!text) return <Skeleton className={skeletonClassName} />;
-  return (
-    <span className="inline-flex items-center gap-1 text-micro text-muted-foreground">
-      <Icon className="size-2.5 shrink-0" strokeWidth={1.5} />
-      {text}
-    </span>
-  );
-}
-
-function PersonnelProfileLink({ id }: { id: string | undefined }) {
-  if (!id) return null;
-  return (
-    <Link href={`/personnel/${id}`}>
-      <Button
-        variant="outline"
-        size="sm"
-        className="w-full gap-1 text-primary border-primary hover:bg-primary hover:text-primary-foreground text-xs py-1"
-      >
-        View Profile & Consultation
-        <ArrowRight className="w-3 h-3" />
-      </Button>
-    </Link>
-  );
-}
-
-function getPersonnelCardData(
-  data: CardData,
-  ranks: Rank[],
-  designations: Designation[],
-) {
-  const firstName = data.first_name?.trim() ?? "";
-  const lastName = data.last_name?.trim() ?? "";
-  return {
-    firstName,
-    lastName,
-    rankName: resolveName(data.ranks, ranks, data.rank_id),
-    designationName: resolveName(
-      data.designations,
-      designations,
-      data.designation_id,
-    ),
-    featuredEdu: data.education.find((e) => e.onGoing) ?? data.education.at(-1),
-    photoAlt:
-      firstName || lastName ? `${firstName} ${lastName}` : "Personnel card",
-  };
+  return parts.join(" — ");
 }
 
 export default function PersonnelCard({
@@ -212,42 +88,87 @@ export default function PersonnelCard({
 }: PersonnelCardProps) {
   const { isAdmin, isFaculty } = useAuth();
   const canEdit = !!editTarget && (isAdmin || isFaculty);
-  const card = getPersonnelCardData(data, ranks, designations);
+
+  const firstName = data.first_name?.trim() ?? "";
+  const lastName = data.last_name?.trim() ?? "";
+  const rankName = resolveName(data.ranks, ranks, data.rank_id);
+  const designationName = resolveName(
+    data.designations,
+    designations,
+    data.designation_id,
+  );
+  const featuredEdu =
+    data.education.find((entry) => entry.onGoing) ?? data.education.at(-1);
+  const credential = credentialLine(featuredEdu);
+  const employeeId = data.employee_id ?? null;
+  const profileId = data.id ?? editTarget?.id;
 
   return (
-    <div className="relative w-full flex flex-col bg-card text-card-foreground rounded-xl overflow-hidden border hover:shadow-lg transition-shadow">
-      <PersonnelBadge designationName={card.designationName} />
+    <Card className="flex flex-col justify-between gap-0 py-0 press-shadow">
+      <div>
+        {/* SLUG BANNER — rank stamp + office of record */}
+        <div className="flex items-center justify-between gap-2 border-b-2 border-foreground bg-foreground px-3 py-1.5 font-teletype text-[11px] uppercase tracking-widest text-background">
+          <span className="shrink-0 bg-primary px-1.5 py-0.5 font-bold text-primary-foreground">
+            {rankName ?? "Faculty"}
+          </span>
+          <span className="min-w-0 truncate text-background/80">
+            Office: {data.office ?? "Unassigned"}
+          </span>
+        </div>
 
-      {canEdit && <div className="absolute top-3 right-3 z-10">{actions}</div>}
-
-      <PersonnelPhoto url={data.profile_picture_url} alt={card.photoAlt} />
-
-      <div className="flex flex-col gap-2 p-3">
-        <PersonnelNameBlock
-          firstName={card.firstName}
-          lastName={card.lastName}
-          rankName={card.rankName}
+        <PersonnelPhoto
+          url={data.profile_picture_url}
+          alt={firstName || lastName ? `${firstName} ${lastName}` : "Faculty portrait"}
         />
 
-        <div className="flex flex-col gap-0.5">
-          <PersonnelEducationSummary education={card.featuredEdu} />
-        </div>
+        <div className="p-4">
+          {/* DESK / CHAIR EYEBROW */}
+          <div className="mb-1 font-teletype text-[10px] font-bold uppercase tracking-widest text-primary">
+            {designationName ?? "General Faculty"}
+          </div>
 
-        <div className="flex items-center justify-between gap-1 pt-1.5 border-t">
-          <PersonnelContactRow
-            icon={Building2}
-            value={data.office}
-            skeletonClassName="h-3 w-16"
-          />
-          <PersonnelContactRow
-            icon={Phone}
-            value={data.contact_number}
-            skeletonClassName="h-3 w-14"
-          />
-        </div>
+          <PersonName first={firstName} last={lastName} />
 
-        <PersonnelProfileLink id={editTarget?.id} />
+          <div className="mb-2 font-teletype text-[10px] uppercase tracking-wide text-muted-foreground">
+            {employeeId ? `Employee ID ${employeeId}` : "Employee ID pending"}
+          </div>
+
+          <p className="mb-3 line-clamp-3 font-press-serif text-sm leading-relaxed text-foreground">
+            {credential ?? "No academic credentials on record."}
+          </p>
+
+          {/* RECORD BLOCK */}
+          <div className="space-y-1 border-y border-foreground bg-background px-2 py-2 font-teletype text-xs">
+            <div className="flex justify-between gap-2">
+              <span className="shrink-0 text-muted-foreground">OFFICE:</span>
+              <span className="truncate font-bold text-foreground">
+                {data.office || "—"}
+              </span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span className="shrink-0 text-muted-foreground">CONTACT:</span>
+              <span className="truncate font-bold text-primary">
+                {data.contact_number || "—"}
+              </span>
+            </div>
+          </div>
+        </div>
       </div>
-    </div>
+
+      {/* WIRE ACTIONS — view profile with the edit control on its right */}
+      {(profileId || canEdit) && (
+        <div className="mt-auto flex items-center gap-2 p-4 pt-0">
+          {profileId && (
+            <Link
+              href={`/personnel/${profileId}`}
+              className="block min-w-0 flex-1 border-2 border-foreground bg-foreground py-2 text-center font-teletype text-xs font-bold uppercase tracking-widest text-background transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground"
+            >
+              View Profile &amp; Consultation
+            </Link>
+          )}
+          {canEdit && actions}
+        </div>
+      )}
+    </Card>
   );
 }

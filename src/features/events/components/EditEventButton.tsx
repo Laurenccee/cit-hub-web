@@ -57,7 +57,7 @@ export default function EditEventButton({
         title="Edit Event"
         className={
           className ??
-          "p-1.5 border border-foreground bg-card hover:bg-primary hover:text-primary-foreground transition-colors"
+          "border-2 border-foreground bg-card p-1.5 transition-colors hover:bg-primary hover:text-primary-foreground"
         }
       >
         <Pencil className="h-3.5 w-3.5" />
@@ -67,7 +67,7 @@ export default function EditEventButton({
         type="button"
         className={
           className ??
-          "border-2 border-foreground hover:bg-foreground hover:text-background text-foreground px-3 py-1.5 font-[family-name:var(--font-teletype)] text-xs font-bold uppercase tracking-wider transition-colors flex items-center gap-1"
+          "flex items-center gap-1.5 border-2 border-foreground bg-card px-4 py-2 font-teletype text-xs font-bold uppercase tracking-wider text-foreground transition-colors hover:bg-foreground hover:text-background press-shadow-sm"
         }
       >
         <Edit2 className="h-3.5 w-3.5 text-primary" />
@@ -78,7 +78,7 @@ export default function EditEventButton({
         type="button"
         className={
           className ??
-          "h-9 px-3 text-xs font-semibold rounded-md border border-input bg-background hover:bg-accent hover:text-accent-foreground flex items-center gap-1.5 transition-colors"
+          "flex h-8 items-center gap-1.5 border-2 border-foreground bg-card px-3 font-teletype text-[11px] font-bold uppercase tracking-widest text-foreground transition-colors hover:bg-foreground hover:text-background press-shadow-sm"
         }
       >
         <Pencil className="h-3.5 w-3.5" />
@@ -90,16 +90,16 @@ export default function EditEventButton({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{children ?? defaultTrigger}</DialogTrigger>
       <DialogContent className="sm:max-w-180 max-h-[90vh] overflow-y-auto p-6">
-        <DialogHeader className="pb-4">
+        <DialogHeader className="border-b-2 border-foreground pb-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <div className="flex size-10 shrink-0 items-center justify-center border-2 border-foreground bg-secondary text-primary">
               <Pencil className="h-5 w-5" />
             </div>
             <div>
-              <DialogTitle className="text-xl font-semibold">
+              <DialogTitle className="font-grotesque text-xl font-bold uppercase leading-none tracking-wide">
                 Edit Event Dispatch
               </DialogTitle>
-              <DialogDescription className="text-sm text-muted-foreground mt-0.5">
+              <DialogDescription className="mt-1.5 font-teletype text-2xs uppercase tracking-widest text-muted-foreground">
                 Update the official details, schedule, location, or cover image for this dispatch.
               </DialogDescription>
             </div>

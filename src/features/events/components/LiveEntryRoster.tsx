@@ -6,16 +6,12 @@ import {
   ChevronRight,
   Download,
   Search,
+  SearchX,
   Trash2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@/components/ui/input-group";
+import { Badge } from "@/components/ui/badge";
+import { CardEmptyState } from "@/components/shared/CardEmptyState";
 import type { DeskCheckin } from "../types";
 import StudentAvatar from "./StudentAvatar";
 
@@ -37,6 +33,13 @@ function rowProgram(row: DeskCheckin) {
     row.student?.major_name ??
     "—"
   );
+}
+
+/** Second line under the program code: the major, else the long course name. */
+function rowProgramNote(row: DeskCheckin) {
+  const major = row.student?.major_name;
+  if (major) return `Major in ${major}`;
+  return row.student?.course_name ?? null;
 }
 
 function rowName(row: DeskCheckin) {
@@ -94,7 +97,10 @@ function matchesQuery(row: DeskCheckin, query: string) {
   return [
     rowName(row),
     row.student?.student_id,
+    row.student?.year_level,
+    row.student?.course_code,
     row.student?.course_name,
+    row.student?.major_code,
     row.student?.major_name,
   ]
     .filter(Boolean)
@@ -111,23 +117,63 @@ function filterRoster(checkins: DeskCheckin[], search: string) {
 
 function RosterStudentCell({ row }: { row: DeskCheckin }) {
   const name = rowName(row);
+  const yearLevel = row.student?.year_level;
   return (
-    <td className="px-2 py-2.5">
+    <td className="px-3 py-2.5">
       <span className="flex items-center gap-2.5">
         <StudentAvatar
           url={row.student?.profile_picture_url}
           name={name}
           initials={rowInitials(row)}
-          className="h-9 w-9"
+          className="h-9 w-9 rounded-none border-2 border-foreground bg-secondary text-xs text-foreground"
           size={36}
         />
         <span className="min-w-0">
-          <span className="block truncate text-sm font-bold text-foreground">
+          <span className="block truncate font-grotesque text-sm font-bold uppercase leading-tight tracking-tight text-foreground">
             {name}
           </span>
-          <span className="block whitespace-nowrap font-mono text-micro text-muted-foreground">
-            {row.student?.student_id ?? "Unregistered"}
+          <span className="mt-0.5 flex min-w-0 items-center gap-1.5 font-teletype text-micro uppercase tracking-label-wide text-muted-foreground">
+            <span className="truncate">
+              {row.student?.student_id ?? "Unregistered"}
+            </span>
+            {yearLevel && (
+              <>
+                <span aria-hidden="true" className="text-foreground/25">
+                  /
+                </span>
+                <span className="shrink-0">{yearLevel}</span>
+              </>
+            )}
           </span>
+        </span>
+      </span>
+    </td>
+  );
+}
+
+function RosterCourseCell({ row }: { row: DeskCheckin }) {
+  const note = rowProgramNote(row);
+  return (
+    <td className="px-3 py-2.5">
+      <span className="block truncate font-teletype text-micro font-bold uppercase tracking-label-wide text-foreground">
+        {rowProgram(row)}
+      </span>
+      {note && (
+        <span className="mt-0.5 block truncate font-press-serif text-xs italic leading-relaxed text-muted-foreground">
+          {note}
+        </span>
+      )}
+    </td>
+  );
+}
+
+function RosterTimeCell({ row }: { row: DeskCheckin }) {
+  const checkedOut = Boolean(row.check_out);
+  return (
+    <td className="whitespace-nowrap px-2 py-2.5 font-teletype text-micro uppercase tracking-label-wide text-right">
+      <span className="flex items-baseline gap-1">
+        <span className="font-bold text-foreground">
+          {formatTapTime(checkedOut ? row.check_out : row.check_in)}
         </span>
       </span>
     </td>
@@ -146,24 +192,27 @@ function RosterDeleteButton({
   onClick: () => void;
 }) {
   return (
-    <Button
+    <button
       type="button"
-      variant={armed ? "destructive" : "ghost"}
-      size="sm"
       title={armed ? "Click again to confirm delete" : "Remove record"}
       aria-label={armed ? `Confirm removal of ${name}` : `Remove ${name}`}
       onClick={onClick}
       disabled={deleting}
-      className="h-7 gap-1 px-2 text-micro font-bold text-muted-foreground hover:text-destructive"
+      className={cn(
+        "inline-flex h-6 items-center justify-center border-2 font-teletype text-micro font-bold uppercase tracking-label-wide transition-colors",
+        armed
+          ? "border-destructive bg-destructive px-1.5 text-destructive-foreground"
+          : "border-transparent px-1 text-muted-foreground/50 hover:border-destructive hover:text-destructive",
+      )}
     >
       {deleting ? (
         <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
       ) : armed ? (
-        "Sure?"
+        "Confirm"
       ) : (
         <Trash2 className="h-3.5 w-3.5" />
       )}
-    </Button>
+    </button>
   );
 }
 
@@ -180,39 +229,30 @@ function RosterRow({
 }) {
   const inside = !row.check_out;
   return (
-    <tr className="transition-colors hover:bg-muted/50">
+    <tr className="group transition-colors hover:bg-accent">
       <RosterStudentCell row={row} />
-      <td className="whitespace-nowrap px-2 py-2.5">
-        <span className="block max-w-32 truncate text-sm font-bold text-foreground">
-          {rowProgram(row)}
-        </span>
+      <RosterCourseCell row={row} />
+      <RosterTimeCell row={row} />
+      <td className="whitespace-nowrap px-2 py-2.5 text-right">
+        <Badge
+          variant="outline"
+          size="sm"
+          className={cn(
+            inside
+              ? "border-foreground bg-foreground text-background"
+              : "border-dashed border-foreground/50 bg-transparent text-muted-foreground",
+          )}
+        >
+          {inside ? "Checked in" : "Checked out"}
+        </Badge>
       </td>
-      <td className="whitespace-nowrap px-2 py-2.5 font-mono text-xs text-muted-foreground">
-        {formatTapTime(row.check_in)}
-      </td>
-      <td className="whitespace-nowrap px-2 py-2.5">
-        <span className="flex items-center justify-end gap-1.5">
-          <span
-            className={cn(
-              "inline-flex items-center gap-1.5 text-xs font-bold",
-              inside ? "text-success" : "text-warning",
-            )}
-          >
-            <span
-              className={cn(
-                "h-1.5 w-1.5 rounded-full",
-                inside ? "bg-success" : "bg-warning",
-              )}
-            />
-            {inside ? "Inside" : "Out"}
-          </span>
-          <RosterDeleteButton
-            name={rowName(row)}
-            armed={armed}
-            deleting={deleting}
-            onClick={() => void onDelete(row.id)}
-          />
-        </span>
+      <td className="px-2 py-2.5 text-center">
+        <RosterDeleteButton
+          name={rowName(row)}
+          armed={armed}
+          deleting={deleting}
+          onClick={() => void onDelete(row.id)}
+        />
       </td>
     </tr>
   );
@@ -228,21 +268,22 @@ function RosterPagination({
   onPageChange: Dispatch<SetStateAction<number>>;
 }) {
   return (
-    <nav className="flex items-center gap-1" aria-label="Roster pages">
-      <Button
+    <nav
+      className="flex flex-wrap items-center gap-1 font-teletype text-micro uppercase tracking-label-wide"
+      aria-label="Attendance list pages"
+    >
+      <button
         type="button"
-        variant="ghost"
-        size="sm"
         disabled={page <= 1}
         onClick={() => onPageChange((p) => Math.max(1, p - 1))}
-        className="h-8 gap-0.5 px-2.5 text-xs font-semibold"
+        className="inline-flex items-center gap-0.5 border-2 border-foreground px-2 py-1 font-teletype text-micro font-bold uppercase tracking-label-wide transition-colors hover:bg-foreground hover:text-background disabled:cursor-not-allowed disabled:opacity-40"
       >
-        <ChevronLeft className="h-3.5 w-3.5" />
+        <ChevronLeft className="h-3 w-3" />
         Prev
-      </Button>
+      </button>
       {pageNumbers(page, pageCount).map((n, i) =>
         n === "…" ? (
-          <span key={`gap-${i}`} className="px-1 text-xs text-muted-foreground/60">
+          <span key={`gap-${i}`} className="px-1 text-muted-foreground/60">
             …
           </span>
         ) : (
@@ -252,27 +293,25 @@ function RosterPagination({
             aria-current={n === page ? "page" : undefined}
             onClick={() => onPageChange(n)}
             className={cn(
-              "h-8 min-w-8 rounded-full px-2 text-xs font-bold transition-colors",
+              "min-w-7 border-2 px-2 py-1 font-teletype text-micro font-bold uppercase tracking-label-wide transition-colors",
               n === page
-                ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:bg-muted",
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-foreground hover:bg-foreground hover:text-background",
             )}
           >
             {n}
           </button>
         ),
       )}
-      <Button
+      <button
         type="button"
-        variant="ghost"
-        size="sm"
         disabled={page >= pageCount}
         onClick={() => onPageChange((p) => Math.min(pageCount, p + 1))}
-        className="h-8 gap-0.5 px-2.5 text-xs font-semibold"
+        className="inline-flex items-center gap-0.5 border-2 border-foreground px-2 py-1 font-teletype text-micro font-bold uppercase tracking-label-wide transition-colors hover:bg-foreground hover:text-background disabled:cursor-not-allowed disabled:opacity-40"
       >
         Next
-        <ChevronRight className="h-3.5 w-3.5" />
-      </Button>
+        <ChevronRight className="h-3 w-3" />
+      </button>
     </nav>
   );
 }
@@ -288,11 +327,17 @@ export default function LiveEntryRoster({
   const [armingId, setArmingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  const filtered = useMemo(() => filterRoster(checkins, search), [checkins, search]);
+  const filtered = useMemo(
+    () => filterRoster(checkins, search),
+    [checkins, search],
+  );
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, pageCount);
   const rows = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+
+  const insideCount = checkins.filter((row) => !row.check_out).length;
+  const leftCount = checkins.length - insideCount;
 
   /** Two-click delete: first click arms, second click removes the record. */
   const handleDelete = async (id: string) => {
@@ -328,88 +373,154 @@ export default function LiveEntryRoster({
   };
 
   return (
-    <Card className="min-w-0 gap-4 bg-card p-5 shadow-sm">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <section className="min-w-0 border-2 border-foreground bg-card press-shadow">
+      {/* ROSTER HEADER BAND */}
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-foreground bg-foreground px-4 py-2.5 text-background">
         <div>
-          <h2 className="text-section text-foreground">
-            Live Entry Roster
+          <h2 className="font-grotesque text-lg font-bold uppercase leading-none tracking-label-wide">
+            Attendance List
           </h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Real-time stream of checked-in delegates
+          <p className="mt-1 font-teletype text-micro uppercase tracking-label-wide text-background/70">
+            Updates as students scan in
           </p>
         </div>
-        <Button
+        <button
           type="button"
-          variant="outline"
-          size="sm"
           onClick={exportCsv}
           disabled={filtered.length === 0}
-          className="h-9 gap-1.5 px-3 text-xs font-bold text-muted-foreground"
+          className="inline-flex items-center gap-1.5 border-2 border-background/60 px-2.5 py-1 font-teletype text-micro font-bold uppercase tracking-label-wider text-background transition-colors hover:border-background hover:bg-background hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
         >
-          <Download className="h-3.5 w-3.5" />
-          Export CSV
-        </Button>
+          <Download className="h-3 w-3" />
+          Download CSV
+        </button>
       </div>
 
-      <InputGroup className="h-10 rounded-full">
-        <InputGroupAddon className="text-muted-foreground">
-          <Search className="size-4" />
-        </InputGroupAddon>
-        <InputGroupInput
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            setPage(1);
-          }}
-          placeholder="Search name or ID..."
-          aria-label="Search roster"
-          className="text-xs text-foreground"
-        />
-      </InputGroup>
+      <div className="flex flex-col gap-4 p-4">
+        {/* QUERY DESK */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <input
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+              placeholder="SEARCH NAME OR CIT ID..."
+              aria-label="Search the attendance list"
+              className="w-full border-2 border-foreground bg-background py-1.5 pl-8 pr-16 font-teletype text-xs uppercase tracking-label-wide text-foreground placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch("");
+                  setPage(1);
+                }}
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 border border-foreground/40 bg-secondary px-1.5 py-0.5 font-teletype text-micro font-bold uppercase tracking-label-wide text-muted-foreground transition-colors hover:border-foreground hover:text-foreground"
+              >
+                Clear
+              </button>
+            )}
+          </div>
 
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-120 text-sm">
-          <thead>
-            <tr className="text-left text-micro font-bold uppercase tracking-label-wide text-muted-foreground">
-              <th className="px-2 py-2.5">Student Delegate</th>
-              <th className="px-2 py-2.5">Program</th>
-              <th className="px-2 py-2.5">Check-in Time</th>
-              <th className="px-2 py-2.5 text-right">Current State</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border">
-            {rows.map((row) => (
-              <RosterRow
-                key={row.id}
-                row={row}
-                armed={armingId === row.id}
-                deleting={deletingId === row.id}
-                onDelete={handleDelete}
-              />
-            ))}
-          </tbody>
-        </table>
-        {filtered.length === 0 && (
-          <p className="px-4 py-8 text-center text-sm text-muted-foreground">
-            No attendees match this filter yet. Scan a card to begin.
-          </p>
+          <div className="flex shrink-0 items-center gap-1.5 font-teletype text-micro uppercase tracking-label-wide">
+            <span className="border border-foreground bg-foreground px-1.5 py-0.5 font-bold text-background">
+              {insideCount} inside
+            </span>
+            <span className="border border-dashed border-foreground/50 px-1.5 py-0.5 text-muted-foreground">
+              {leftCount} checked out
+            </span>
+          </div>
+        </div>
+
+        {filtered.length > 0 ? (
+          <div className="w-full">
+            <table className="w-full table-fixed border-collapse text-xs">
+              <colgroup>
+                <col className="w-[30%]" />
+                <col className="w-[22%]" />
+                <col className="w-[14%]" />
+                <col className="w-[16%]" />
+                <col className="w-[18%]" />
+              </colgroup>
+              <thead>
+                <tr className="border-b-2 border-foreground bg-secondary text-left font-teletype text-micro font-bold uppercase tracking-label-wider text-muted-foreground">
+                  <th scope="col" className="px-3 py-2">
+                    student
+                  </th>
+                  <th scope="col" className="px-2.5 py-2">
+                    course
+                  </th>
+                  <th scope="col" className="px-2 py-2">
+                    Time
+                  </th>
+                  <th scope="col" className="px-2 py-2 text-right">
+                    status
+                  </th>
+                  <th
+                    scope="col"
+                    className="px-1 py-2 text-center"
+                    aria-label="Record actions"
+                  >
+                    action
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-dashed divide-border">
+                {rows.map((row, i) => (
+                  <RosterRow
+                    key={row.id}
+                    row={row}
+                    armed={armingId === row.id}
+                    deleting={deletingId === row.id}
+                    onDelete={handleDelete}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <CardEmptyState
+            icon={<SearchX className="h-4 w-4" />}
+            title="No records here"
+            description={
+              search
+                ? "Nobody on this list matches that name or ID. Clear the search to see everyone."
+                : "No attendees yet. Scan a student ID at the desk to open the record."
+            }
+          />
         )}
-      </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-xs text-muted-foreground">
-          Showing{" "}
-          <span className="font-bold text-foreground">
-            {rows.length} of {totalRecords.toLocaleString()}
-          </span>{" "}
-          attendee event records
-        </p>
-        <RosterPagination
-          page={safePage}
-          pageCount={pageCount}
-          onPageChange={setPage}
-        />
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-foreground pt-3">
+          <p className="font-teletype text-micro uppercase tracking-label-wide text-muted-foreground">
+            {rows.length > 0 ? (
+              <>
+                Showing{" "}
+                <span className="font-bold text-foreground">
+                  {(safePage - 1) * PAGE_SIZE + 1}–
+                  {(safePage - 1) * PAGE_SIZE + rows.length}
+                </span>{" "}
+                of{" "}
+                <span className="font-bold text-foreground">
+                  {filtered.length.toLocaleString()}
+                </span>{" "}
+                students — {totalRecords.toLocaleString()} records on the desk
+              </>
+            ) : (
+              <>
+                <span className="font-bold text-foreground">0</span> of{" "}
+                {totalRecords.toLocaleString()} records shown
+              </>
+            )}
+          </p>
+          <RosterPagination
+            page={safePage}
+            pageCount={pageCount}
+            onPageChange={setPage}
+          />
+        </div>
       </div>
-    </Card>
+    </section>
   );
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { Card, CardContent } from '@/components/ui/card';
 import InputField from '@/components/shared/forms/InputField';
 import { HugeiconsIcon } from '@hugeicons/react';
 import type { Control, FieldValues } from 'react-hook-form';
@@ -64,11 +65,13 @@ export function SocialStep({ control, isPending }: SocialStepProps) {
         </div>
       </div>
 
-      <div className="bg-muted/30 rounded-lg p-3">
-        <p className="text-xs text-muted-foreground text-center">
-          All social links optional. Enter full URLs including https://
-        </p>
-      </div>
+      <Card className="gap-0 py-0 press-shadow mt-4">
+        <CardContent className="p-3">
+          <p className="text-xs text-muted-foreground text-center">
+            All social links optional. Enter full URLs including https://
+          </p>
+        </CardContent>
+      </Card>
     </div>
   );
 }

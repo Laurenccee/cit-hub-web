@@ -3,6 +3,8 @@
 import { useCallback, useState, type FormEvent, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { PanelHeader } from "@/components/shared/PanelHeader";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowRightIcon, ArrowLeftIcon } from "@hugeicons/core-free-icons";
 import { cn } from "@/lib/utils";
@@ -92,87 +94,97 @@ export function SetupWizard({
   return (
     <div className="flex min-h-full flex-col">
       <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-8 px-4 py-8 sm:px-6">
-        <div className="flex flex-wrap items-end justify-between gap-4 border-b pb-6">
+        <div className="flex flex-wrap items-end justify-between gap-4 border-b-4 border-foreground pb-8">
           <div className="flex flex-col gap-4">
-            <h1 className="text-title text-foreground">
+            <h1 className="font-grotesque text-3xl font-bold uppercase leading-[0.92] tracking-tight text-foreground">
               {title}
             </h1>
-            <p className="max-w-2xl text-muted-foreground">{description}</p>
+            <p className="max-w-2xl font-press-serif text-lg italic leading-relaxed text-muted-foreground">
+              {description}
+            </p>
           </div>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs font-teletype font-bold uppercase tracking-wider text-muted-foreground">
             Estimated:{" "}
-            <span className="font-semibold text-foreground">{estimate}</span>
+            <span className="font-bold text-foreground">{estimate}</span>
           </p>
         </div>
 
-        <div className="rounded-2xl border bg-card p-4 sm:p-6">
-          <SetupStepper
-            steps={stepsWithStatus}
-            currentStepIndex={currentStepIndex}
-          />
-        </div>
+        {/* Stepper panel */}
+        <Card className="gap-0 py-0 press-shadow">
+          <CardContent className="p-4 sm:p-6">
+            <SetupStepper
+              steps={stepsWithStatus}
+              currentStepIndex={currentStepIndex}
+            />
+          </CardContent>
+        </Card>
 
-        <div className="flex flex-col gap-8 rounded-3xl border bg-card p-6 shadow-sm sm:p-10">
-          <div className="mx-auto flex w-full max-w-xl flex-col items-center gap-4 text-center">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
-              <EyebrowIcon className="size-3.5" />
-              {currentStep.eyebrow}
-            </span>
-            <h2 className="text-section text-foreground">
-              {currentStep.title}
-            </h2>
-            <p className="text-muted-foreground">{currentStep.description}</p>
-          </div>
+        {/* Form panel */}
+        <Card className="gap-0 py-0 press-shadow mt-6">
+          <CardContent className="p-4 sm:p-6">
+            <div className="mx-auto flex w-full max-w-xl flex-col items-center gap-3 text-center">
+              <span className="flex items-center justify-center gap-1.5 font-teletype text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                <EyebrowIcon className="size-3.5" />
+                {currentStep.eyebrow}
+              </span>
+              <h2 className="font-grotesque text-lg font-bold uppercase leading-none tracking-wide text-foreground">
+                {currentStep.title}
+              </h2>
+              <p className="font-press-serif text-xs italic leading-relaxed text-muted-foreground max-w-md">
+                {currentStep.description}
+              </p>
+            </div>
 
-          <form
-            id={formId}
-            onSubmit={handleSubmit}
-            className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8"
-          >
-            <div className="flex-1">{renderStep(currentStep.id)}</div>
+            <form
+              id={formId}
+              onSubmit={handleSubmit}
+              className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8"
+            >
+              <div className="flex-1">{renderStep(currentStep.id)}</div>
 
-            <div className="flex items-center justify-between gap-4 border-t pt-6">
-              <Button
-                type="button"
-                variant="outline"
-                size="lg"
-                onClick={handleBack}
-                disabled={isFirstStep || isPending}
-                className="gap-1.5 rounded-full"
-              >
-                <HugeiconsIcon icon={ArrowLeftIcon} className="size-4" />
-                Back
-              </Button>
-
-              {isLastStep ? (
-                <Button
-                  type="submit"
-                  form={formId}
-                  disabled={isPending}
-                  size="lg"
-                  className="gap-1.5 rounded-full"
-                >
-                  {isPending ? "Saving..." : "Complete Setup"}
-                  <HugeiconsIcon
-                    icon={ArrowRightIcon}
-                    className={cn(isPending && "animate-spin", "size-4")}
-                  />
-                </Button>
-              ) : (
+              <div className="flex items-center justify-between gap-4 border-t border-foreground/30 pt-3">
                 <Button
                   type="button"
-                  onClick={handleNext}
-                  disabled={isPending || !canAdvance}
+                  variant="outline"
                   size="lg"
-                  className="gap-1.5 rounded-full"
+                  onClick={handleBack}
+                  disabled={isFirstStep || isPending}
+                  className="gap-1.5"
                 >
-                  Continue
-                  <HugeiconsIcon icon={ArrowRightIcon} className="size-4" />
+                  <HugeiconsIcon icon={ArrowLeftIcon} className="size-4" />
+                  Back
                 </Button>
-              )}
-            </div>
-          </form>
-        </div>
+
+                {isLastStep ? (
+                  <Button
+                    type="submit"
+                    form={formId}
+                    disabled={isPending}
+                    size="lg"
+                    className="gap-1.5"
+                  >
+                    {isPending ? "Saving..." : "Complete Setup"}
+                    <HugeiconsIcon
+                      icon={ArrowRightIcon}
+                      className={cn(isPending && "animate-spin", "size-4")}
+                    />
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    onClick={handleNext}
+                    disabled={isPending || !canAdvance}
+                    size="lg"
+                    className="gap-1.5"
+                  >
+                    Continue
+                    <HugeiconsIcon icon={ArrowRightIcon} className="size-4" />
+                  </Button>
+                )}
+              </div>
+            </form>
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

@@ -30,9 +30,26 @@ export interface Student {
   profiles?: { email: string; role_id?: number } | null;
   courses?: Course | null;
   majors?: Major | null;
+  /** Every seat this student holds or held, embedded from `organization_members`. */
+  organization_members?: OrganizationMemberRow[] | null;
 }
 
 export type RfidStatus = "linked" | "unlinked";
+
+/** Live values rendered in the edit dialog's proof-sheet card. */
+export interface StudentPreviewData {
+  first_name: string;
+  last_name: string;
+  student_id?: string | null;
+  course?: string | null;
+  course_code?: string | null;
+  major?: string | null;
+  year_level?: string | null;
+  section?: string | null;
+  contact_number?: string | null;
+  rfid_uid?: string | null;
+  profile_picture_url?: string | null;
+}
 
 export interface DirectoryStudent {
   id: string;
@@ -58,11 +75,99 @@ export interface DirectoryStudent {
 }
 
 /**
+ * One row of the public Pioneers register: a seat in the `pioneers` table plus
+ * the roster columns it points at. No contact number, email, or card UID,
+ * because the desk is readable by signed-out visitors.
+ */
+export interface PioneerRecord {
+  id: string;
+  position: string;
+  academicYear: string;
+  firstName: string;
+  lastName: string;
+  studentId: string | null;
+  photoUrl: string | null;
+  yearLevel: string;
+  section: string | null;
+  course: string;
+  courseCode: string | null;
+  major: string | null;
+  majorCode: string | null;
+  enrolledAt: string | null;
+}
+
+/** The `students` side of a `pioneers` / `tech_forge` row. */
+export interface RosterSeatStudent {
+  id: string;
+  first_name: string;
+  last_name: string;
+  student_id?: string | null;
+  year_level?: string | null;
+  section?: string | null;
+  profile_picture_url?: string | null;
+  created_at?: string | null;
+  courses?: Course | null;
+  majors?: Major | null;
+}
+
+/** `public.organizations` as embedded through a membership's role. */
+export interface OrganizationRef {
+  id: number;
+  slug: string;
+  name: string;
+}
+
+/** `public.organization_roles` as embedded on a membership. */
+export interface OrganizationRoleRef {
+  id: number;
+  organization_id: number;
+  name: string;
+  hierarchy_level?: number;
+  organizations?: OrganizationRef | null;
+}
+
+/** A `public.organization_members` row as embedded on a student record. */
+export interface OrganizationMemberRow {
+  id: string;
+  student_id: string;
+  organization_id: number;
+  role_id: number;
+  /** School year label for term seats; null for whole-stay memberships. */
+  academic_year: string | null;
+  is_active: boolean;
+  joined_at?: string | null;
+  organization_roles?: OrganizationRoleRef | null;
+}
+
+/** A seat as the edit dialog and appointment buttons render it. */
+export interface SeatPlacement {
+  id: string;
+  position: string;
+  /** Academic year for term seats, null for whole-stay memberships. */
+  academicYear: string | null;
+  /** Year from `joined_at`, printed as "Member since …". */
+  since: string | null;
+}
+
+/**
+ * The seat fields the edit dialog adds once a student holds a seat. Membership
+ * itself is granted by the appoint actions, never by this form.
+ */
+export interface StudentSeatInput {
+  pioneerSeatId?: string;
+  pioneerPosition?: string;
+  pioneerYear?: string;
+  techForgeSeatId?: string;
+  techForgePosition?: string;
+}
+
+/**
  * Payload `useStudentForm` hands to `submitAction`. It serves both flows: setup
  * (no `id`) and edit (with `id`). The server action re-validates with zod, which
  * is what enforces `id` for updates.
  */
-export type StudentSubmitPayload = StudentFormData & { id?: string };
+export type StudentSubmitPayload = StudentFormData &
+  StudentSeatInput & { id?: string };
 
 export interface UseStudentFormProps {
   student?: Student;
@@ -79,17 +184,8 @@ export interface UseStudentFormProps {
 // Directory & Component prop types
 // ---------------------------------------------------------------------------
 
-export type MajorFilter =
-  | "ALL"
-  | "AT"
-  | "MT"
-  | "ET"
-  | "ELX"
-  | "CT"
-  | "ARDT"
-  | "CLT"
-  | "BCWT"
-  | "AFT";
+/** `"ALL"` or a `public.majors.code` value. */
+export type MajorFilter = string;
 
 export interface StudentDirectoryProps {
   students: DirectoryStudent[];
@@ -98,15 +194,16 @@ export interface StudentDirectoryProps {
 }
 
 export interface DirectoryFiltersProps {
-  search: string;
-  onSearchChange: (value: string) => void;
-  yearFilter: string;
-  onYearFilterChange: (value: string) => void;
-  rfidFilter: string;
-  onRfidFilterChange: (value: string) => void;
+  majors: Major[];
   major: MajorFilter;
   onMajorChange: (value: MajorFilter) => void;
   counts: Record<string, number>;
+  yearFilter: string;
+  onYearFilterChange: (value: string) => void;
+  yearCounts: Record<string, number>;
+  rfidFilter: string;
+  onRfidFilterChange: (value: string) => void;
+  rfidCounts: Record<string, number>;
   onResetPage: () => void;
 }
 

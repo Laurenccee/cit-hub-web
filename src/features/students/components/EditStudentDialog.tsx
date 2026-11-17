@@ -6,7 +6,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
@@ -17,7 +16,15 @@ import type { Course, Major, Student } from "../types";
 
 const EditStudentDialogBody = dynamic(() => import("./EditStudentDialogBody"), {
   ssr: false,
-  loading: () => <div className="h-72 animate-pulse rounded-md bg-muted/50" />,
+  loading: () => (
+    <>
+      <DialogTitle className="sr-only">Edit Student Record</DialogTitle>
+      <DialogDescription className="sr-only">
+        Loading student form.
+      </DialogDescription>
+      <div className="h-72 animate-pulse border-2 border-foreground bg-background" />
+    </>
+  ),
 });
 
 interface EditStudentDialogProps {
@@ -37,22 +44,15 @@ export default function EditStudentDialog({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button
-          size="icon-lg"
+          size="icon-sm"
           variant="ghost"
-          className="cursor-pointer transition-colors"
+          className="text-muted-foreground hover:text-foreground"
           aria-label={`Edit ${student.first_name} ${student.last_name}`}
         >
-          <HugeiconsIcon icon={Edit01Icon} />
+          <HugeiconsIcon icon={Edit01Icon} className="h-3 w-3" />
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-lg max-h-[85vh] flex flex-col">
-        <DialogHeader>
-          <DialogTitle>Edit Student</DialogTitle>
-          <DialogDescription>
-            Update {student.first_name} {student.last_name}&apos;s profile and
-            RFID card.
-          </DialogDescription>
-        </DialogHeader>
+      <DialogContent className="flex max-h-[88vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-7xl">
         {open && (
           <EditStudentDialogBody
             student={student}

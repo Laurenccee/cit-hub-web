@@ -24,10 +24,14 @@ export default function SwitchToggle<TFieldValues extends FieldValues>({
             name={name}
             control={control}
             render={({ field }) => (
-                <div className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm gap-4">
-                    <div className="space-y-0.5">
-                        <Label className="text-sm font-medium">{label}</Label>
-                        {description && <p className="text-xs text-muted-foreground max-w-[90%]">{description}</p>}
+                <div className="flex flex-row items-center justify-between gap-4 border-2 border-foreground bg-card p-3 press-shadow-sm">
+                    <div className="space-y-1">
+                        <Label>{label}</Label>
+                        {description && (
+                            <p className="max-w-[90%] font-press-serif text-xs italic text-muted-foreground">
+                                {description}
+                            </p>
+                        )}
                     </div>
                     <Switch checked={field.value} onCheckedChange={field.onChange} disabled={disabled} />
                 </div>

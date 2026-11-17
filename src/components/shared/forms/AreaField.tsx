@@ -24,9 +24,7 @@ export default function AreaField<TFieldValues extends FieldValues>({
                 <Field data-invalid={fieldState.invalid}>
                     <div className="text-foreground flex justify-between">
                         {label && (
-                            <FieldLabel className="text-sm sm:text-sm" htmlFor={field.name}>
-                                {label}
-                            </FieldLabel>
+                            <FieldLabel htmlFor={field.name}>{label}</FieldLabel>
                         )}
                     </div>
 
@@ -35,7 +33,7 @@ export default function AreaField<TFieldValues extends FieldValues>({
                             {...field}
                             placeholder={rest.placeholder}
                             disabled={isPending}
-                            className="placeholder:text-muted-foreground tracking-wide"
+                            className="placeholder:text-muted-foreground"
                             aria-invalid={fieldState.invalid}
                         />
                         {leadingIcon && (

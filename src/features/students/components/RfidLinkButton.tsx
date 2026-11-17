@@ -59,19 +59,20 @@ export default function RfidLinkButton({
         <Button
           type="button"
           variant="ghost"
-          size="icon-lg"
+          size="icon-sm"
           aria-label={`RFID credential for ${studentName}`}
-          className="cursor-pointer text-muted-foreground hover:text-foreground"
+          className="text-muted-foreground hover:text-foreground"
         >
-          <Nfc className="h-4 w-4" />
+          <Nfc className="h-3 w-3" />
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>Scan RFID Card</DialogTitle>
-          <DialogDescription>
-            Tap {studentName}&apos;s card on the reader, or type the UID
-            manually.
+          <DialogTitle className="font-grotesque text-base font-bold uppercase leading-none tracking-wide text-foreground">
+            Scan RFID Card
+          </DialogTitle>
+          <DialogDescription className="font-teletype text-xs italic leading-relaxed text-muted-foreground">
+            Tap {studentName}&apos;s card on the reader, or type the UID manually.
           </DialogDescription>
         </DialogHeader>
         <Input
@@ -87,8 +88,9 @@ export default function RfidLinkButton({
               submitUid(uid);
             }
           }}
+          className="border-2 border-foreground bg-background focus:border-primary focus:outline-none"
         />
-        <DialogFooter>
+        <DialogFooter className="border-t border-foreground/30 pt-2">
           <Button
             type="button"
             onClick={() => submitUid(uid)}

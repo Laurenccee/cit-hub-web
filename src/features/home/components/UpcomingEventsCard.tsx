@@ -1,65 +1,77 @@
-import { Button } from '@/components/ui/button';
-import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '@/components/ui/card';
-import { CardEmptyState } from '@/components/shared/CardEmptyState';
+import Link from 'next/link';
+import { CalendarX } from 'lucide-react';
 import { EventItemProps } from '../types';
 import { formatDayDate } from '@/utils/formatters';
-import { CalendarX } from 'lucide-react';
+import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import Link from 'next/link';
+import { Button } from '@/components/ui/button';
+import { PanelHeader } from '@/components/shared/PanelHeader';
+import { CardEmptyState } from '@/components/shared/CardEmptyState';
 
 export default function UpcomingEventsCard({ events = [] }: { events: EventItemProps[] }) {
     const hasEvents = events && events.length > 0;
-    const currentMonth = new Date().toLocaleDateString('en-US', { month: 'long' });
+    const currentMonth = new Date()
+        .toLocaleDateString('en-US', { month: 'long' })
+        .toUpperCase();
 
     return (
-        <Card className="flex flex-col h-full">
-            <CardHeader className="flex items-center justify-between pb-2">
-                <CardTitle className="text-subtitle">Upcoming Events</CardTitle>
-                <Badge variant="outline" className="text-xs">
-                    {currentMonth}
-                </Badge>
-            </CardHeader>
+        <Card className="gap-0 py-0">
+            <PanelHeader
+                title="Upcoming Events"
+                actions={
+                    <Badge variant="outline" size="sm" className="border-background/50 bg-transparent text-background">
+                        {currentMonth}
+                    </Badge>
+                }
+            />
 
-            <CardContent className="flex flex-col flex-1">
+            <div className="flex-1 p-3">
                 {hasEvents ? (
-                    <div className="flex flex-col gap-3">
+                    <ul className="divide-y divide-dashed divide-border">
                         {events.slice(0, 5).map((event) => (
-                            <div key={event.id} className="grid grid-cols-6 items-center gap-2.5 group">
-                                <div className="col-span-1 flex flex-col bg-accent justify-center items-center aspect-square rounded-md border transition-colors group-hover:bg-primary/10">
-                                    <span className="text-2xs leading-none uppercase text-primary font-semibold">
-                                        {formatDayDate(event.date, 'MMM')}
-                                    </span>
-                                    <p className="font-bold text-lg">{formatDayDate(event.date, 'dd')}</p>
-                                </div>
-
-                                <div className="col-span-5">
-                                    <h3 className="text-sm font-semibold text-primary leading-tight">
-                                        {event.title}
-                                    </h3>
-                                    <p className="text-xs text-muted-foreground truncate">{event.description}</p>
-                                    <div className="flex items-center gap-1 text-[11px] text-muted-foreground/80 mt-0.5">
-                                        <span className="shrink-0">
-                                            {event.endTime ? `${event.startTime} – ${event.endTime}` : event.startTime}
+                            <li key={event.id}>
+                                <Link
+                                    href={`/events/${event.slug}`}
+                                    className="group flex items-start gap-3 py-2 first:pt-0 last:pb-0"
+                                >
+                                    <span className="flex h-11 w-11 shrink-0 flex-col items-center justify-center border-2 border-foreground bg-secondary transition-colors group-hover:bg-accent">
+                                        <span className="font-teletype text-[8px] font-bold uppercase tracking-wider text-primary">
+                                            {formatDayDate(event.date, 'MMM')}
                                         </span>
-                                    </div>
-                                </div>
-                            </div>
+                                        <span className="font-grotesque text-lg font-bold leading-none text-foreground">
+                                            {formatDayDate(event.date, 'dd')}
+                                        </span>
+                                    </span>
+
+                                    <span className="min-w-0 flex-1">
+                                        <span className="block truncate font-grotesque text-sm font-bold uppercase tracking-tight text-foreground transition-colors group-hover:text-primary">
+                                            {event.title}
+                                        </span>
+                                        <span className="mt-0.5 block truncate font-press-serif text-xs italic text-muted-foreground">
+                                            {event.description || 'Campus assembly — see dispatch for details.'}
+                                        </span>
+                                        <span className="mt-0.5 block font-teletype text-[9px] uppercase tracking-wider text-muted-foreground">
+                                            {event.startTime}
+                                        </span>
+                                    </span>
+                                </Link>
+                            </li>
                         ))}
-                    </div>
+                    </ul>
                 ) : (
                     <CardEmptyState
-                        icon={<CalendarX className="h-8 w-8 text-muted-foreground" />}
-                        title="No upcoming events"
+                        icon={<CalendarX className="h-5 w-5" />}
+                        title="No events filed"
                         description="Check back later for university assemblies, athletic meets, and departmental updates."
                     />
                 )}
-            </CardContent>
+            </div>
 
-            <CardFooter className="mt-auto pt-4">
-                <Button asChild size="lg" variant="outline" className="w-full h-10 text-sm">
-                    <Link href="/events">View All Events</Link>
+            <div className="border-t-2 border-foreground p-3">
+                <Button asChild variant="outline" className="w-full">
+                    <Link href="/events">View all events</Link>
                 </Button>
-            </CardFooter>
+            </div>
         </Card>
     );
 }

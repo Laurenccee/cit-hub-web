@@ -169,7 +169,7 @@ function CoverScene({ cover }: { cover?: string }) {
         <div className="absolute inset-0" style={{ background: "radial-gradient(120% 120% at 15% 100%, #5c0f1c 0%, #101828 55%, #05070d 100%)" }}>
           <DotTexture color="rgba(74,222,128,0.25)" />
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5">
-            <span className="rounded-lg border border-green-400/50 bg-green-400/10 px-3 py-1 text-sm font-bold tracking-widest text-green-300">
+            <span className="rounded-none border border-green-400/50 bg-green-400/10 px-3 py-1 text-sm font-bold tracking-widest text-green-300">
               CTF
             </span>
             <span className="text-2xs font-semibold tracking-[0.28em] text-green-400/80">
@@ -223,7 +223,7 @@ function BrandedScene({
         className="absolute -bottom-16 -left-8 h-40 w-40 rounded-full bg-black/30"
       />
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-2">
-        <span className="rounded-xl border border-white/30 bg-white/10 px-3.5 py-1.5 text-sm font-bold tracking-wider text-white backdrop-blur-[1px]">
+        <span className="rounded-none border border-white/30 bg-white/10 px-3.5 py-1.5 text-sm font-bold tracking-wider text-white backdrop-blur-[1px]">
           {mark}
         </span>
         <span className="px-4 text-center text-2xs font-bold tracking-[0.22em] text-white/85">

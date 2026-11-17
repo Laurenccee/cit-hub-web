@@ -25,16 +25,22 @@ export default function EditPersonnelButton({ personnel, ranks, designations }: 
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-                <Button size="icon-xs" variant="outline" className="cursor-pointer hover:bg-accent transition-colors">
+                <Button
+                    size="icon-lg"
+                    variant="outline"
+                    aria-label={`Edit ${personnel.first_name} ${personnel.last_name}`}
+                    className="cursor-pointer"
+                >
                     <HugeiconsIcon icon={Edit01Icon} />
                 </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-7xl max-h-[85vh] p-0 overflow-hidden flex flex-row gap-0">
+            <DialogContent className="sm:max-w-7xl max-h-[88vh] p-0 overflow-hidden flex flex-col gap-0">
                 <EditPersonnelBody
                     personnel={personnel}
                     ranks={ranks}
                     designations={designations}
                     onSuccess={() => setOpen(false)}
+                    onCancel={() => setOpen(false)}
                 />
             </DialogContent>
         </Dialog>

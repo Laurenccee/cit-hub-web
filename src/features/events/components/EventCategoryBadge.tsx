@@ -10,12 +10,12 @@ export function EventCategoryBadge({ color, label }: EventCategoryBadgeProps) {
   return (
     <Badge
       variant="outline"
-      className="max-w-fit rounded-full px-2.5 py-1 text-micro font-semibold"
+      className="max-w-fit rounded-none border-2 px-2 py-0.5 font-teletype text-micro font-bold uppercase tracking-label-wider"
       style={
         color
           ? {
               color,
-              borderColor: "transparent",
+              borderColor: color,
               backgroundColor: `color-mix(in oklab, ${color} 12%, transparent)`,
             }
           : undefined

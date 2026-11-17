@@ -71,8 +71,12 @@ export default function RegisterStudentBody({
           leadingIcon={<HugeiconsIcon icon={MailIcon} />}
         />
       </form>
-      <DialogFooter className="border-t pt-4">
-        <Button type="submit" form={FORM_ID} size="xl" disabled={isPending}>
+      <DialogFooter className="border-t border-foreground/30 pt-2">
+        <Button
+          type="submit"
+          form={FORM_ID}
+          disabled={isPending}
+        >
           {isPending ? (
             <Loader2 size={16} className="animate-spin" />
           ) : (

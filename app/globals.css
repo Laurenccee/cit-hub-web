@@ -1,178 +1,202 @@
-@import 'tailwindcss';
-@import 'tw-animate-css';
-@import 'shadcn/tailwind.css';
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
 
+/* The stock `placeholder:` variant is not emitted by this Tailwind build, so
+ * declare it explicitly — form controls rely on it for italic serif hints. */
+@custom-variant placeholder (&::placeholder);
+
 :root {
-    --dot-color: oklch(0.714 0.014 41.2);
+  --dot-color: oklch(0.714 0.014 41.2);
 
-    /* ── Press / pulp palette ─────────────────────────────────────────────── */
-    /* Pulp paper (#F4F4F0) used as the app-wide background. */
-    --background: oklch(0.964 0.004 94.6);
-    --foreground: oklch(0.11 0.003 36);             /* ink #111111 */
-    --card: oklch(1 0 0);                            /* pulp-card #FFFFFF */
-    --card-foreground: oklch(0.11 0.003 36);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.11 0.003 36);
+  /* ── Press / pulp palette ─────────────────────────────────────────────── */
+  /* Pulp paper (#F4F4F0) used as the app-wide background. */
+  --background: oklch(0.964 0.004 94.6);
+  --foreground: oklch(0.11 0.003 36);
+  /* ink #111111 */
+  --card: oklch(1 0 0);
+  /* pulp-card #FFFFFF */
+  --card-foreground: oklch(0.11 0.003 36);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.11 0.003 36);
 
-    /* Brand crimson (#7B132B) — CIT identity. */
-    --primary: oklch(0.36 0.14 18);
-    --primary-foreground: oklch(0.98 0.002 36);
+  /* Brand crimson (#7B132B) — CIT identity. */
+  --primary: oklch(0.36 0.14 18);
+  --primary-foreground: oklch(0.98 0.002 36);
 
-    --secondary: oklch(0.92 0.004 94.6);            /* pulp-dark #E9E9E3 */
-    --secondary-foreground: oklch(0.22 0.009 43);
-    --muted: oklch(0.92 0.004 94.6);
-    --muted-foreground: oklch(0.46 0.014 48);       /* ink-muted #6E6E68 */
-    --accent: oklch(0.97 0.006 18);                 /* crimson-tint #FAF0F2 */
-    --accent-foreground: oklch(0.36 0.14 18);
+  --secondary: oklch(0.92 0.004 94.6);
+  /* pulp-dark #E9E9E3 */
+  --secondary-foreground: oklch(0.22 0.009 43);
+  --muted: oklch(0.92 0.004 94.6);
+  --muted-foreground: oklch(0.46 0.014 48);
+  /* ink-muted #6E6E68 */
+  --accent: oklch(0.97 0.006 18);
+  /* crimson-tint #FAF0F2 */
+  --accent-foreground: oklch(0.36 0.14 18);
 
-    --destructive: oklch(0.577 0.245 27.325);
-    --success: oklch(0.55 0.15 150);
-    --success-foreground: oklch(0.985 0.003 150);
-    --warning: oklch(0.6 0.13 70);
-    --warning-foreground: oklch(0.28 0.05 60);
+  --destructive: oklch(0.577 0.245 27.325);
+  --success: oklch(0.55 0.15 150);
+  --success-foreground: oklch(0.985 0.003 150);
+  --warning: oklch(0.6 0.13 70);
+  --warning-foreground: oklch(0.28 0.05 60);
 
-    --border: oklch(0.836 0.008 90.5);              /* border-subtle #D5D5CD */
-    --input: oklch(0.836 0.008 90.5);
-    --ring: oklch(0.36 0.14 18);
+  --border: oklch(0.836 0.008 90.5);
+  /* border-subtle #D5D5CD */
+  --input: oklch(0.836 0.008 90.5);
+  --ring: oklch(0.36 0.14 18);
 
-    --chart-1: oklch(0.868 0.007 39.5);
-    --chart-2: oklch(0.547 0.021 43.1);
-    --chart-3: oklch(0.438 0.017 39.3);
-    --chart-4: oklch(0.367 0.016 35.7);
-    --chart-5: oklch(0.268 0.011 36.5);
+  --chart-1: oklch(0.868 0.007 39.5);
+  --chart-2: oklch(0.547 0.021 43.1);
+  --chart-3: oklch(0.438 0.017 39.3);
+  --chart-4: oklch(0.367 0.016 35.7);
+  --chart-5: oklch(0.268 0.011 36.5);
 
-    --radius: 0rem;                                 /* sharp / boxy press aesthetic */
-    --skeleton: oklch(0.91 0.004 17.2);
+  --radius: 0rem;
+  /* sharp / boxy press aesthetic */
+  --skeleton: oklch(0.91 0.004 17.2);
 
-    /* ── Press-specific raw tokens (used in utility classes below) ───────── */
-    --press-ink: #111111;
-    --press-pulp: #F4F4F0;
-    --press-pulp-dark: #E9E9E3;
-    --press-crimson: #7B132B;
-    --press-crimson-dark: #5C0C1E;
-    --press-crimson-tint: #FAF0F2;
-    --press-border-subtle: #D5D5CD;
+  /* ── Press-specific raw tokens (used in utility classes below) ───────── */
+  --press-ink: #111111;
+  --press-pulp: #f4f4f0;
+  --press-pulp-dark: #e9e9e3;
+  --press-crimson: #7b132b;
+  --press-crimson-dark: #5c0c1e;
+  --press-crimson-tint: #faf0f2;
+  --press-border-subtle: #d5d5cd;
 }
 
 @theme {
-    /* Uppercase label letter-spacing steps (eyebrows, table heads, stat labels). */
-    --tracking-label-tight: 0.08em;
-    --tracking-label: 0.1em;
-    --tracking-label-wide: 0.12em;
-    --tracking-label-wider: 0.14em;
-    --tracking-spaced: 0.2em;
-    --text-2xs: 0.625rem;
-    --aspect-cinematic: 21 / 9;
+  /* Uppercase label letter-spacing steps (eyebrows, table heads, stat labels). */
+  --tracking-label-tight: 0.08em;
+  --tracking-label: 0.1em;
+  --tracking-label-wide: 0.12em;
+  --tracking-label-wider: 0.14em;
+  --tracking-spaced: 0.2em;
+  --text-2xs: 0.625rem;
+  --aspect-cinematic: 21 / 9;
 
-    /* ── Press font families ─────────────────────────────────────────────── */
-    --font-grotesque: var(--font-grotesque), 'Oswald', 'Space Grotesk', Impact, sans-serif;
-    --font-teletype:  var(--font-teletype),  'Chivo Mono', 'Courier New', monospace;
-    --font-press-serif: var(--font-baskervville), var(--font-newsreader), 'Baskervville', Georgia, serif;
+  /* ── Press font families ─────────────────────────────────────────────── */
+  /* Two rules, both learned the hard way:
+     1. A token must never reference its own name — that is a cycle, and the
+        declaration is dropped, taking the entire stack with it.
+     2. `var(--font-oswald)` alone is not a fallback: if the variable is
+        missing the whole declaration is invalid. `var(--x, "Family")` keeps
+        the local family in play when Next's font class is absent. */
+  --font-grotesque: var(--font-oswald, "Oswald"), Impact, sans-serif;
+  --font-teletype:
+    var(--font-chivo-mono, "Chivo Mono"), "Courier New", monospace;
+  --font-press-serif:
+    var(--font-baskervville, "Baskervville"),
+    var(--font-newsreader, "Newsreader"), Georgia, serif;
 }
 
 @theme inline {
-    --color-background: var(--background);
-    --color-foreground: var(--foreground);
-    --font-sans: var(--font-instrument-sans);
-    --font-serif: var(--font-instrument);
-    --font-grotesque: var(--font-grotesque);
-    --font-teletype: var(--font-teletype);
-    --font-press-serif: var(--font-press-serif);
-    --color-chart-5: var(--chart-5);
-    --color-chart-4: var(--chart-4);
-    --color-chart-3: var(--chart-3);
-    --color-chart-2: var(--chart-2);
-    --color-chart-1: var(--chart-1);
-    --color-ring: var(--ring);
-    --color-input: var(--input);
-    --color-border: var(--border);
-    --color-destructive: var(--destructive);
-    --color-success: var(--success);
-    --color-success-foreground: var(--success-foreground);
-    --color-warning: var(--warning);
-    --color-warning-foreground: var(--warning-foreground);
-    --color-accent-foreground: var(--accent-foreground);
-    --color-accent: var(--accent);
-    --color-muted-foreground: var(--muted-foreground);
-    --color-muted: var(--muted);
-    --color-secondary-foreground: var(--secondary-foreground);
-    --color-secondary: var(--secondary);
-    --color-primary-foreground: var(--primary-foreground);
-    --color-primary: var(--primary);
-    --color-popover-foreground: var(--popover-foreground);
-    --color-popover: var(--popover);
-    --color-card-foreground: var(--card-foreground);
-    --color-card: var(--card);
-    --radius-sm: calc(var(--radius) * 0.6);
-    --radius-md: calc(var(--radius) * 0.8);
-    --radius-lg: var(--radius);
-    --radius-xl: calc(var(--radius) * 1.4);
-    --radius-2xl: calc(var(--radius) * 1.8);
-    --radius-3xl: calc(var(--radius) * 2.2);
-    --radius-4xl: calc(var(--radius) * 2.6);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-instrument-sans);
+  --font-serif: var(--font-instrument);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
 .dark {
-    --background: oklch(0.11 0.003 36);            /* deep ink for dark mode */
-    --foreground: oklch(0.964 0.004 94.6);          /* pulp text on dark */
-    --card: oklch(0.16 0.004 36);
-    --card-foreground: oklch(0.964 0.004 94.6);
-    --popover: oklch(0.16 0.004 36);
-    --popover-foreground: oklch(0.964 0.004 94.6);
-    /* Lift the crimson slightly so it reads on dark backgrounds. */
-    --primary: oklch(0.46 0.15 18);
-    --primary-foreground: oklch(0.98 0.002 36);
-    --secondary: oklch(0.21 0.007 36);
-    --secondary-foreground: oklch(0.964 0.004 94.6);
-    --muted: oklch(0.21 0.007 36);
-    --muted-foreground: oklch(0.65 0.012 48);
-    --accent: oklch(0.24 0.012 18);
-    --accent-foreground: oklch(0.964 0.004 94.6);
-    --destructive: oklch(0.704 0.191 22.216);
-    --success: oklch(0.68 0.15 150);
-    --success-foreground: oklch(0.16 0.02 150);
-    --warning: oklch(0.78 0.14 78);
-    --warning-foreground: oklch(0.24 0.05 60);
-    --border: oklch(1 0 0 / 12%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.46 0.15 18);
-    --chart-1: oklch(0.868 0.007 39.5);
-    --chart-2: oklch(0.547 0.021 43.1);
-    --chart-3: oklch(0.438 0.017 39.3);
-    --chart-4: oklch(0.367 0.016 35.7);
-    --chart-5: oklch(0.268 0.011 36.5);
-    --skeleton: oklch(0.3 0.009 43.1);
-    --press-ink: #F4F4F0;
-    --press-pulp: #1a1916;
-    --press-pulp-dark: #25241f;
-    --press-crimson: #c0304f;
-    --press-crimson-dark: #9b1f38;
-    --press-crimson-tint: #2a1119;
-    --press-border-subtle: #3a3832;
+  --background: oklch(0.11 0.003 36);
+  /* deep ink for dark mode */
+  --foreground: oklch(0.964 0.004 94.6);
+  /* pulp text on dark */
+  --card: oklch(0.16 0.004 36);
+  --card-foreground: oklch(0.964 0.004 94.6);
+  --popover: oklch(0.16 0.004 36);
+  --popover-foreground: oklch(0.964 0.004 94.6);
+  /* Lift the crimson slightly so it reads on dark backgrounds. */
+  --primary: oklch(0.46 0.15 18);
+  --primary-foreground: oklch(0.98 0.002 36);
+  --secondary: oklch(0.21 0.007 36);
+  --secondary-foreground: oklch(0.964 0.004 94.6);
+  --muted: oklch(0.21 0.007 36);
+  --muted-foreground: oklch(0.65 0.012 48);
+  --accent: oklch(0.24 0.012 18);
+  --accent-foreground: oklch(0.964 0.004 94.6);
+  --destructive: oklch(0.704 0.191 22.216);
+  --success: oklch(0.68 0.15 150);
+  --success-foreground: oklch(0.16 0.02 150);
+  --warning: oklch(0.78 0.14 78);
+  --warning-foreground: oklch(0.24 0.05 60);
+  --border: oklch(1 0 0 / 12%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.46 0.15 18);
+  --chart-1: oklch(0.868 0.007 39.5);
+  --chart-2: oklch(0.547 0.021 43.1);
+  --chart-3: oklch(0.438 0.017 39.3);
+  --chart-4: oklch(0.367 0.016 35.7);
+  --chart-5: oklch(0.268 0.011 36.5);
+  --skeleton: oklch(0.3 0.009 43.1);
+  --press-ink: #f4f4f0;
+  --press-pulp: #1a1916;
+  --press-pulp-dark: #25241f;
+  --press-crimson: #c0304f;
+  --press-crimson-dark: #9b1f38;
+  --press-crimson-tint: #2a1119;
+  --press-border-subtle: #3a3832;
 }
 
 @layer base {
-    * {
-        @apply border-border outline-ring/50;
-    }
-    body {
-        @apply bg-background text-foreground font-sans;
-        background-image: radial-gradient(circle at 1px 1px, var(--dot-color) 1px, transparent 0);
-        background-size: 32px 32px;
-        background-attachment: fixed;
-    }
-    /* Display headings use the serif face; balance line breaks. */
-    h1,
-    h2 {
-        @apply font-serif;
-    }
-    h1,
-    h2,
-    h3 {
-        text-wrap: balance;
-    }
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans;
+    background-image: radial-gradient(circle at 1px 1px,
+        var(--dot-color) 1px,
+        transparent 0);
+    background-size: 32px 32px;
+    background-attachment: fixed;
+  }
+
+  /* Display headings use the serif face; balance line breaks. */
+  h1,
+  h2 {
+    @apply font-serif;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
 }
 
 /* ---------------------------------------------------------------------------
@@ -186,72 +210,74 @@
 
 /* Largest heading: hero/article/event titles. */
 @utility text-display {
-    font-family: var(--font-instrument);
-    font-weight: 400;
-    font-size: clamp(2.25rem, 1.65rem + 2.6vw, 3.75rem);
-    line-height: 1.05;
-    letter-spacing: -0.02em;
+  font-family: var(--font-instrument);
+  font-weight: 400;
+  font-size: clamp(2.25rem, 1.65rem + 2.6vw, 3.75rem);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
 }
 
 /* Page title (the `h1` inside PageHeader). */
 @utility text-title {
-    font-family: var(--font-instrument);
-    font-weight: 400;
-    font-size: clamp(1.75rem, 1.5rem + 1.1vw, 2.25rem);
-    line-height: 1.12;
-    letter-spacing: -0.015em;
+  font-family: var(--font-instrument);
+  font-weight: 400;
+  font-size: clamp(1.75rem, 1.5rem + 1.1vw, 2.25rem);
+  line-height: 1.12;
+  letter-spacing: -0.015em;
 }
 
 /* Section heading (`h2`) within a page. */
 @utility text-section {
-    font-family: var(--font-instrument);
-    font-weight: 400;
-    font-size: 1.5rem;
-    line-height: 1.2;
-    letter-spacing: -0.01em;
+  font-family: var(--font-instrument);
+  font-weight: 400;
+  font-size: 1.5rem;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
 }
 
 /* Card titles and subsection headings. */
 @utility text-subtitle {
-    font-family: var(--font-instrument-sans);
-    font-weight: 600;
-    font-size: 1.125rem;
-    line-height: 1.35;
-    letter-spacing: -0.005em;
+  font-family: var(--font-instrument-sans);
+  font-weight: 600;
+  font-size: 1.125rem;
+  line-height: 1.35;
+  letter-spacing: -0.005em;
 }
 
 /* Uppercase micro label: page eyebrows, table heads, stat labels. */
 @utility text-eyebrow {
-    font-family: var(--font-instrument-sans);
-    font-weight: 700;
-    font-size: 0.625rem;
-    line-height: 0.875rem;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
+  font-family: var(--font-instrument-sans);
+  font-weight: 700;
+  font-size: 0.625rem;
+  line-height: 0.875rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
 }
 
 /* Micro label type used by badges, stat chips, and eyebrow text. */
 @utility text-micro {
-    font-size: 0.625rem;
-    line-height: 0.875rem;
+  font-size: 0.625rem;
+  line-height: 0.875rem;
 }
 
 /* Max height shared by tall dialogs so they never overflow the viewport. */
 @utility max-h-dialog {
-    max-height: 80vh;
+  max-height: 80vh;
 }
 
 /* Content column + fixed-width sidebar (event detail layout). */
 @utility grid-cols-sidebar {
-    grid-template-columns: 1fr 340px;
+  grid-template-columns: 1fr 340px;
 }
 
 /* The shared dotted-paper surface, token-driven so pages stop hardcoding it. */
 @utility bg-dot-grid {
-    background-color: var(--background);
-    background-image: radial-gradient(circle at 1px 1px, var(--dot-color) 1px, transparent 0);
-    background-size: 80px 80px;
-    background-attachment: fixed;
+  background-color: var(--background);
+  background-image: radial-gradient(circle at 1px 1px,
+      var(--dot-color) 1px,
+      transparent 0);
+  background-size: 80px 80px;
+  background-attachment: fixed;
 }
 
 /* ---------------------------------------------------------------------------
@@ -261,75 +287,108 @@
 
 /** Halftone dot-screen overlay — apply over images for the press photo look. */
 @utility press-halftone {
-    background-image: radial-gradient(rgba(17, 17, 17, 0.18) 1px, transparent 1px);
-    background-size: 4px 4px;
+  background-image: radial-gradient(rgba(17, 17, 17, 0.18) 1px,
+      transparent 1px);
+  background-size: 4px 4px;
 }
 
 /** Double rule divider — thick top + thin bottom, classic broadsheet press rule. */
 @utility press-rule-double {
-    border-top: 3px solid var(--press-ink, #111111);
-    border-bottom: 1px solid var(--press-ink, #111111);
-    height: 7px;
+  border-top: 3px solid var(--press-ink, #111111);
+  border-bottom: 1px solid var(--press-ink, #111111);
+  height: 7px;
+}
+
+/** Compact offset shadow for controls (buttons, chips, swatch blocks). */
+@utility press-shadow-sm {
+  box-shadow: 2px 2px 0px var(--press-ink, #111111);
 }
 
 /** Offset box shadow — the characteristic 1960s print look. */
 @utility press-shadow {
-    box-shadow: 3px 3px 0px var(--press-ink, #111111);
+  box-shadow: 3px 3px 0px var(--press-ink, #111111);
 }
 
 /** Heavy offset box shadow for featured/hero cards. */
 @utility press-shadow-heavy {
-    box-shadow: 4px 4px 0px var(--press-ink, #111111);
+  box-shadow: 4px 4px 0px var(--press-ink, #111111);
+}
+
+/** Thin square ink scrollbar for internal list panes. */
+@utility press-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--press-ink, #111111) transparent;
+
+  &::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: color-mix(in srgb, var(--press-ink, #111111) 8%, transparent);
+    border-left: 1px solid color-mix(in srgb, var(--press-ink, #111111) 25%, transparent);
+  }
+
+  &::-webkit-scrollbar-thumb {
+    border-radius: 0;
+    background: var(--press-ink, #111111);
+  }
+
+  &::-webkit-scrollbar-thumb:hover {
+    background: var(--press-crimson, #7b132b);
+  }
 }
 
 /** Teletype letter-spacing. */
 @utility teletype-tracking {
-    letter-spacing: 0.18em;
+  letter-spacing: 0.18em;
 }
 
 /** Drop cap in the 1960s grotesque style. */
 @utility press-drop-cap {
-    &::first-letter {
-        float: left;
-        font-size: 4rem;
-        line-height: 0.78;
-        padding-top: 2px;
-        padding-right: 10px;
-        font-family: var(--font-grotesque), 'Oswald', sans-serif;
-        font-weight: 700;
-        color: var(--press-crimson, #7B132B);
-    }
+  &::first-letter {
+    float: left;
+    font-size: 4rem;
+    line-height: 0.78;
+    padding-top: 2px;
+    padding-right: 10px;
+    font-family: var(--font-grotesque), "Oswald", sans-serif;
+    font-weight: 700;
+    color: var(--press-crimson, #7b132b);
+  }
 }
 
 /** Punchcard / nixie digit — dark chip with light text. */
 @utility nixie-digit {
-    background: var(--press-ink, #111111);
-    color: var(--press-pulp, #F4F4F0);
-    box-shadow: inset 0 0 4px rgba(0, 0, 0, 0.8);
+  background: var(--press-ink, #111111);
+  color: var(--press-pulp, #f4f4f0);
+  box-shadow: inset 0 0 4px rgba(0, 0, 0, 0.8);
 }
 
 /** Punchcard pattern grid. */
 @utility punchcard-grid {
-    background-image: radial-gradient(currentColor 1.2px, transparent 1.2px);
-    background-size: 8px 8px;
+  background-image: radial-gradient(currentColor 1.2px, transparent 1.2px);
+  background-size: 8px 8px;
 }
 
 /** Infinite teletype ticker marquee */
 @keyframes marquee {
-    from {
-        transform: translateX(0);
-    }
-    to {
-        transform: translateX(-50%);
-    }
+  from {
+    transform: translateX(0);
+  }
+
+  to {
+    transform: translateX(-50%);
+  }
 }
 
 @utility animate-marquee {
-    display: flex;
-    width: max-content;
-    animation: marquee 45s linear infinite;
-    will-change: transform;
-    &:hover {
-        animation-play-state: paused;
-    }
+  display: flex;
+  width: max-content;
+  animation: marquee 45s linear infinite;
+  will-change: transform;
+
+  &:hover {
+    animation-play-state: paused;
+  }
 }

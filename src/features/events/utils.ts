@@ -84,16 +84,43 @@ export function createClientId() {
   return `tap-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
-export function isEventLive(
-  event: { start_date: string; end_date?: string | null },
-  now = new Date(),
-) {
-  const start = new Date(event.start_date).getTime();
-  const end = event.end_date
-    ? new Date(event.end_date).getTime()
-    : Number.POSITIVE_INFINITY;
-  const at = now.getTime();
-  return start <= at && at <= end;
+/**
+ * Subscribes to `event_attendance` changes for one event. Realtime is an
+ * enhancement over each caller's poll, so the Supabase client is loaded on
+ * demand to keep it out of the route's first-load JS. Returns an unsubscribe
+ * function; callers keep owning their own debouncer and poll.
+ */
+export function subscribeToAttendance(
+  eventId: string,
+  channelName: string,
+  onChange: () => void,
+): () => void {
+  let cancelled = false;
+  let unsubscribe: (() => void) | undefined;
+
+  void import("@/lib/supabase/client").then(({ createClient }) => {
+    if (cancelled) return;
+    const supabase = createClient();
+    const channel = supabase
+      .channel(`${channelName}:${eventId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "event_attendance",
+          filter: `event_id=eq.${eventId}`,
+        },
+        onChange,
+      )
+      .subscribe();
+    unsubscribe = () => void supabase.removeChannel(channel);
+  });
+
+  return () => {
+    cancelled = true;
+    unsubscribe?.();
+  };
 }
 
 /**

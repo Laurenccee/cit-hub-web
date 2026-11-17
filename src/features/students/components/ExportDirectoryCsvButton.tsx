@@ -45,12 +45,11 @@ export default function ExportDirectoryCsvButton({
     <Button
       type="button"
       variant="outline"
-      size="xl"
-      className="gap-2"
+      className="gap-1.5"
       disabled={students.length === 0}
       onClick={exportCsv}
     >
-      <Download className="h-4 w-4 text-muted-foreground" />
+      <Download className="h-3.5 w-3.5 text-muted-foreground" />
       Export CSV
     </Button>
   );

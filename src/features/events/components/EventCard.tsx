@@ -34,7 +34,7 @@ export default function EventCard({ event, priority = false }: EventCardProps) {
   const categoryLabel = (event.category?.label ?? "GENERAL").toUpperCase();
   const reporterLabel = (event.organizer ?? event.host ?? "CAMPUS DESK").toUpperCase();
   const hostLabel = event.host ?? event.organizer ?? "CIT Faculty";
-  
+
   const filled = event.capacity_filled ?? 0;
   const capacityTotal = event.capacity_total;
   const rollcallStatus = capacityTotal
@@ -135,7 +135,7 @@ export default function EventCard({ event, priority = false }: EventCardProps) {
         {/* Content body */}
         <div className="p-4">
           <div className="font-[family-name:var(--font-teletype)] text-[10px] font-bold text-primary uppercase tracking-widest mb-1">
-            DESPATCH: {categoryLabel}
+            ARTICLE: {categoryLabel}
           </div>
           <h4 className="font-[family-name:var(--font-grotesque)] font-bold text-2xl uppercase tracking-tight text-foreground leading-tight mb-2 hover:text-primary transition-colors">
             {event.title}
@@ -164,7 +164,7 @@ export default function EventCard({ event, priority = false }: EventCardProps) {
           href={`/events/${event.slug}`}
           className="block flex-1 text-center py-2 bg-foreground hover:bg-primary text-background font-[family-name:var(--font-teletype)] text-xs uppercase font-bold tracking-widest transition-colors"
         >
-          READ DISPATCH &amp; REGISTER
+          READ ARTICLE &amp; REGISTER
         </Link>
         <EditEventButton event={event} variant="icon" />
       </div>

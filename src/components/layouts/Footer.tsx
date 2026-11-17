@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import Link from "next/link";
+import { academicYearLabel } from "@/utils/formatters";
 
 const footerColumns = [
   {
@@ -10,7 +11,7 @@ const footerColumns = [
       { label: "Events & Symposia", href: "/events" },
       { label: "School Bulletin", href: "/bulletin" },
       { label: "Faculty Dispatches", href: "/personnel" },
-      { label: "Student Directory", href: "/students" },
+      { label: "Pioneers Ledger", href: "/pioneers" },
     ],
   },
   {
@@ -44,7 +45,7 @@ export default function Footer() {
               establishment at the Central Campus.
             </p>
             <div className="text-[10px] text-muted-foreground uppercase tracking-wider">
-              DIRECT LINE: CIT HUB PORTAL • AY 2025–26
+              DIRECT LINE: CIT HUB PORTAL • AY {academicYearLabel()}
             </div>
           </div>
 

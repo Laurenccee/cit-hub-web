@@ -1,22 +1,19 @@
-import { Separator } from '@/components/ui/separator';
-import { createClient } from '@/lib/supabase/server';
-import { formatDate } from '@/utils/formatters';
-import { notFound } from 'next/navigation';
-import Image from 'next/image';
-import {
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-} from '@/components/ui/card';
+import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Button } from '@/components/ui/button';
-import { SiFacebook } from '@icons-pack/react-simple-icons';
+import { notFound } from 'next/navigation';
+import { ChevronLeft } from 'lucide-react';
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
+  GetMoreDispatches,
+  GetNewsBySlug,
+  getBulletinPageData,
+} from '@/features/bulletin/action/queries';
+import { NewsWireTicker } from '@/features/bulletin/components/NewsWireTicker';
+import { NewsArticleHero } from '@/features/bulletin/components/NewsArticleHero';
+import { NewsArticleBody } from '@/features/bulletin/components/NewsArticleBody';
+import { MoreDispatches } from '@/features/bulletin/components/MoreDispatches';
+import { NewsDeskChannels } from '@/features/bulletin/components/NewsDeskChannels';
+import { Masthead } from '@/components/layouts/Masthead';
+import { mastheadDateline } from '@/utils/formatters';
 
 interface ArticlePageProps {
   params: Promise<{
@@ -24,97 +21,82 @@ interface ArticlePageProps {
   }>;
 }
 
+export async function generateMetadata({
+  params,
+}: ArticlePageProps): Promise<Metadata> {
+  const { slug: slugParts } = await params;
+  const { data } = await GetNewsBySlug(slugParts.join('/'));
+
+  if (!data) {
+    return { title: 'Dispatch Not Found | CIT Chronicle' };
+  }
+
+  const summary = (data.description || data.content || '').slice(0, 160);
+
+  return {
+    title: `${data.title} | CIT Chronicle`,
+    description: summary,
+  };
+}
+
 export default async function ArticlePage({ params }: ArticlePageProps) {
   const { slug: slugParts } = await params;
   const slug = slugParts.join('/');
 
-  const supabase = await createClient();
-  const { data: article } = await supabase
-    .from('news')
-    .select('*')
-    .eq('slug', slug)
-    .eq('is_published', true)
-    .eq('is_archived', false)
-    .maybeSingle();
+  const { success, data: article } = await GetNewsBySlug(slug);
+  if (!success || !article) notFound();
 
-  if (!article) notFound();
+  const [{ news }, moreResult] = await Promise.all([
+    getBulletinPageData({ newsLimit: 8 }),
+    GetMoreDispatches({
+      excludeId: article.id,
+      contentTypeId: article.content_type_id,
+      limit: 4,
+    }),
+  ]);
+
+  const moreDispatches = moreResult.success ? moreResult.data : [];
+  const todayFormatted = mastheadDateline();
 
   return (
-    <div className="flex flex-col gap-16">
-      <section className="flex flex-col gap-8">
-        <div className="flex flex-col gap-2">
-          <h1 className="text-display">
-            {article.title}
-          </h1>
-          <span className="text-sm text-muted-foreground">
-            {formatDate(article.date)}
-          </span>
-        </div>
-        <Separator />
-        {article.image_url && (
-          <div className="relative aspect-video w-full">
-            <Image
-              src={article.image_url}
-              alt={article.image_alt ?? article.title}
-              fill
-              className="object-cover"
-            />
+    <div className="flex flex-col">
+      <NewsWireTicker news={news} />
+
+      <Masthead
+        title="The CIT Chronicle"
+        tagline="Forging Technology & Innovation Since 1928"
+        topLeft="News & Announcements"
+        topCenter="Aklan State University - College of Industrial Technology"
+        topRight="Bulletin Archive"
+        left="Vol. XXXVI • Dispatch Folio 02"
+        center="Official News & Announcements of the CIT"
+        right={todayFormatted}
+      />
+
+      <main className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-8">
+        <Link
+          href="/bulletin"
+          className="inline-flex items-center gap-1.5 border-2 border-foreground bg-card px-2.5 py-1 font-teletype text-micro font-bold uppercase tracking-label-wider text-foreground transition-colors hover:bg-foreground hover:text-background"
+        >
+          <ChevronLeft className="h-3 w-3" />
+          Back to the bulletin desk
+        </Link>
+
+        <NewsArticleHero article={article} />
+
+        <div className="grid gap-6 lg:grid-cols-sidebar">
+          {/* Dispatch copy */}
+          <div className="flex min-w-0 flex-col gap-6">
+            <NewsArticleBody article={article} />
           </div>
-        )}
-      </section>
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <section className="col-span-2">
-          <Card className="p-6">
-            <CardHeader>
-              <p className="text-lg md:text-xl text-justify text-primary leading-relaxed">
-                {article.description}
-              </p>
-            </CardHeader>
-            <Separator />
-            {article.content && (
-              <>
-                <CardContent>
-                  <p className="text-base text-justify text-muted-foreground leading-relaxed">
-                    {article.content}
-                  </p>
-                </CardContent>
-                <Separator />
-              </>
-            )}
-            <CardFooter className="flex-col justify-start items-baseline gap-4">
-              <Tooltip>
-                <TooltipContent>
-                  <p>Follow us on Facebook</p>
-                </TooltipContent>
-                <TooltipTrigger asChild>
-                  <Link href={'https://www.facebook.com/BsitPioneers'}>
-                    <Button
-                      variant="outline"
-                      size="xl"
-                      className="text-sm gap-2"
-                    >
-                      PIONEERS
-                      <SiFacebook size={24} className="text-muted-foreground" />
-                    </Button>
-                  </Link>
-                </TooltipTrigger>
-              </Tooltip>
-            </CardFooter>
-          </Card>
-        </section>
-        <section>
-          <Card className="flex items-center justify-center min-h-64 bg-muted/30 border-dashed">
-            <CardContent className="flex flex-col items-center gap-3 text-center py-12">
-              <p className="text-lg font-medium text-muted-foreground">
-                No related news articles yet
-              </p>
-              <p className="text-sm text-muted-foreground">
-                Related news articles will appear here.
-              </p>
-            </CardContent>
-          </Card>
-        </section>
-      </div>
+
+          {/* Desk rail */}
+          <div className="flex min-w-0 flex-col gap-6">
+            <MoreDispatches news={moreDispatches} />
+            <NewsDeskChannels />
+          </div>
+        </div>
+      </main>
     </div>
   );
 }

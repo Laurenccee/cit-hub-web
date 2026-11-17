@@ -70,15 +70,31 @@ interface PageHeaderProps {
     className?: string;
 }
 
-/** Consistent page title block: optional eyebrow, serif `h1`, description, actions. */
+/**
+ * Page title block: teletype eyebrow, grotesque nameplate, press-serif standfirst,
+ * closed by the double rule that separates every Gazette masthead from its body.
+ */
 export function PageHeader({ eyebrow, title, description, actions, className }: PageHeaderProps) {
     return (
-        <div className={cn('flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between', className)}>
+        <div
+            className={cn(
+                'flex flex-col gap-4 border-b-2 border-foreground pb-4 sm:flex-row sm:items-end sm:justify-between',
+                className,
+            )}
+        >
             <div className="flex min-w-0 flex-col gap-2">
-                {eyebrow}
-                <h1 className="text-title text-foreground">{title}</h1>
+                {eyebrow && (
+                    <div className="font-teletype text-2xs font-bold uppercase tracking-widest text-primary">
+                        {eyebrow}
+                    </div>
+                )}
+                <h1 className="font-grotesque text-4xl font-bold uppercase leading-none tracking-tight text-foreground">
+                    {title}
+                </h1>
                 {description && (
-                    <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">{description}</p>
+                    <p className="max-w-2xl font-press-serif text-sm italic leading-relaxed text-muted-foreground">
+                        {description}
+                    </p>
                 )}
             </div>
             {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}

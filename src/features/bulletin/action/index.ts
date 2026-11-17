@@ -8,6 +8,7 @@ import { runMutation } from '@/actions/mutation';
 import { deleteStorageFileAction } from '@/actions/image';
 import { ROUTES } from '@/utils/constants/routes';
 import { getErrorMessage } from '@/utils/errors';
+import type { ContentType } from '../types';
 
 /** Maps the camelCase form fields onto their snake_case `news` columns. */
 function toNewsPayload(data: NewsFormData) {
@@ -35,7 +36,6 @@ export async function addNewsAction(values: NewsFormData) {
     });
 }
 
-// fallow-ignore-next-line unused-server-action
 export async function updateNewsAction(values: NewsFormData, targetId: string) {
     return runMutation({
         values,
@@ -47,7 +47,6 @@ export async function updateNewsAction(values: NewsFormData, targetId: string) {
     });
 }
 
-// fallow-ignore-next-line unused-server-action
 export async function deleteNewsAction(id: string) {
     const authorized = await getAuthorizedUser();
     if (!authorized) return { success: false as const, message: 'Unauthorized.' };
@@ -72,4 +71,10 @@ export async function deleteNewsAction(id: string) {
     } catch (error) {
         return { success: false as const, message: getErrorMessage(error, 'An unexpected error occurred.') };
     }
+}
+
+export async function getContentTypesAction() {
+    const supabase = await createClient();
+    const { data } = await supabase.from('content_types').select('*').order('label');
+    return (data ?? []) as ContentType[];
 }

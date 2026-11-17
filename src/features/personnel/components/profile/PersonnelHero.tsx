@@ -1,97 +1,122 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Image from "next/image";
-import { Building2, Clock, Mail, User } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Building2, Hash, Phone, User } from "lucide-react";
 import { PersonnelHeroProps } from "../../types";
 
+function MetaCell({
+  label,
+  icon,
+  children,
+}: {
+  label: string;
+  icon: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="min-w-0 px-4 py-3">
+      <p className="font-teletype text-micro font-bold uppercase tracking-label-wider text-muted-foreground">
+        {label}
+      </p>
+      <div className="mt-1 flex min-w-0 items-center gap-1.5 font-teletype text-xs font-bold uppercase tracking-label-wide text-foreground">
+        {icon}
+        <span className="min-w-0 truncate leading-tight">{children}</span>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The dossier front page: slug banner with the designation stamp and service
+ * status, the portrait plate beside the nameplate, and a dateline strip of the
+ * real record fields.
+ */
 export default function PersonnelHero({
   personnel,
   rankName,
   designationName,
 }: PersonnelHeroProps) {
-  const getRoleBadgeColor = () => {
-    if (designationName?.toLowerCase().includes("head")) return "bg-primary";
-    if (designationName?.toLowerCase().includes("staff"))
-      return "bg-muted-foreground";
-    return "bg-primary";
-  };
+  const fullName = `${personnel.first_name} ${personnel.last_name}`.trim();
 
   return (
-    <section className="relative overflow-hidden bg-card border-b">
-      <div className="relative mx-auto flex max-w-7xl flex-col items-center gap-5 px-4 py-10 sm:px-6 lg:px-8">
-        {/* Profile Image */}
-        <div className="relative w-32 h-32 sm:w-36 sm:h-36">
+    <section className="border-4 border-foreground bg-card press-shadow-heavy">
+      {/* SLUG BANNER */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-foreground bg-foreground px-4 py-2 text-background">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="shrink-0 bg-primary px-2 py-0.5 font-teletype text-micro font-bold uppercase tracking-label-wider text-primary-foreground">
+            Faculty Dossier
+          </span>
+          <span className="truncate font-teletype text-micro font-bold uppercase tracking-label-wider text-background/80">
+            {designationName ?? "Faculty"}
+          </span>
+        </div>
+        {typeof personnel.is_active === "boolean" ? (
+          <span className="flex items-center gap-1.5 border-2 border-background/50 px-2 py-0.5 font-teletype text-micro font-bold uppercase tracking-label-wider text-background">
+            <span
+              className={`h-2 w-2 shrink-0 border-2 border-background ${
+                personnel.is_active ? "bg-success" : "bg-destructive"
+              }`}
+            />
+            {personnel.is_active ? "Active" : "Inactive"}
+          </span>
+        ) : null}
+      </div>
+
+      {/* PORTRAIT PLATE + NAMEPLATE */}
+      <div className="grid border-b-2 border-foreground sm:grid-cols-[220px_minmax(0,1fr)]">
+        <div className="relative h-64 overflow-hidden border-b-2 border-foreground bg-foreground sm:h-56 sm:border-r-2 sm:border-b-0">
           {personnel.profile_picture_url ? (
             <Image
               src={personnel.profile_picture_url}
-              alt={`${personnel.first_name} ${personnel.last_name}`}
+              alt={fullName || "Faculty portrait"}
               fill
-              className="object-cover rounded-full ring-4 ring-primary/20"
               priority
+              className="object-cover grayscale contrast-125"
+              sizes="(max-width: 640px) 100vw, 220px"
             />
           ) : (
-            <div className="flex h-full w-full items-center justify-center rounded-full bg-muted ring-4 ring-primary/20">
-              <User className="w-14 h-14 text-muted-foreground/50" />
+            <div className="absolute inset-0 flex items-center justify-center">
+              <User className="h-16 w-16 text-background/30" strokeWidth={1.5} />
             </div>
           )}
-          <div className="absolute -bottom-1 left-1/2 -translate-x-1/2">
-            <Badge
-              className={`${getRoleBadgeColor()} text-primary-foreground text-micro px-2.5 py-0.5 uppercase`}
-            >
-              {designationName || "Faculty"}
-            </Badge>
-          </div>
+          <div className="press-halftone pointer-events-none absolute inset-0 opacity-40" />
         </div>
 
-        {/* Name & Title */}
-        <div className="text-center mt-2">
-          <h1 className="text-title text-foreground">
-            {personnel.first_name} {personnel.last_name}
+        <div className="flex min-w-0 flex-col justify-center gap-2 p-4 sm:p-6">
+          <p className="font-teletype text-micro font-bold uppercase tracking-label-wider text-primary">
+            {rankName ?? "Instructor"}
+          </p>
+          <h1 className="font-grotesque text-3xl font-bold uppercase leading-none tracking-tight text-foreground sm:text-4xl">
+            {fullName}
           </h1>
-          <p className="mt-1 text-base text-muted-foreground flex items-center justify-center gap-2">
-            <span>{rankName || "Instructor"}</span>
-            <span className="text-primary">•</span>
-            <span>{personnel.office || "CIT Hub"}</span>
+          <p className="flex min-w-0 items-center gap-1.5 font-teletype text-micro font-bold uppercase tracking-label-wide text-muted-foreground">
+            <Building2 className="h-3.5 w-3.5 shrink-0 text-primary" />
+            <span className="truncate">{personnel.office || "Office not on file"}</span>
           </p>
         </div>
+      </div>
 
-        {/* Badges */}
-        <div className="flex flex-wrap items-center justify-center gap-3">
-          <Badge variant="outline" className="gap-1.5 px-3 py-1.5 text-sm">
-            <Badge className="w-4 h-4 rounded-full bg-primary text-primary-foreground text-micro flex items-center justify-center">
-              ID
-            </Badge>
-            Employee ID: #{personnel.employee_id}
-          </Badge>
-          <Badge variant="outline" className="gap-1.5 px-3 py-1.5 text-sm">
-            <Building2 className="w-4 h-4 text-primary" />
-            {personnel.office || "CIT Department"}
-          </Badge>
-          <Badge
-            variant="outline"
-            className="gap-1.5 px-3 py-1.5 text-sm border-success/40 bg-success/10 text-success"
-          >
-            <span className="w-2 h-2 rounded-full bg-success" />
-            Regular Active Status
-          </Badge>
-        </div>
-
-        {/* Action Buttons */}
-        <div className="flex items-center gap-3 mt-2">
-          <Button className="bg-primary hover:bg-primary/90 text-primary-foreground gap-2 px-6">
-            <Clock className="w-4 h-4" />
-            Schedule Consultation
-          </Button>
-          <Button
-            variant="outline"
-            className="gap-2 px-6 border-primary text-primary hover:bg-primary hover:text-primary-foreground"
-          >
-            <Mail className="w-4 h-4" />
-            Send Message
-          </Button>
-        </div>
+      {/* DATELINE STRIP */}
+      <div className="grid divide-y-2 divide-foreground sm:grid-cols-3 sm:divide-x-2 sm:divide-y-0">
+        <MetaCell
+          label="Employee ID"
+          icon={<Hash className="h-3.5 w-3.5 shrink-0 text-primary" />}
+        >
+          {personnel.employee_id || "Not on file"}
+        </MetaCell>
+        <MetaCell
+          label="Office of Record"
+          icon={<Building2 className="h-3.5 w-3.5 shrink-0 text-primary" />}
+        >
+          {personnel.office || "Not on file"}
+        </MetaCell>
+        <MetaCell
+          label="Directory Contact"
+          icon={<Phone className="h-3.5 w-3.5 shrink-0 text-primary" />}
+        >
+          {personnel.contact_number || "Not on file"}
+        </MetaCell>
       </div>
     </section>
   );

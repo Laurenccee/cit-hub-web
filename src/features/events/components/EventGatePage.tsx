@@ -5,7 +5,9 @@ import {
   GetEventByIdOrSlug,
 } from "../action/queries";
 import GateTerminal from "./GateTerminal";
-import { PageContainer, PageSection } from "@/components/layouts/PageLayout";
+import { Masthead } from "@/components/layouts/Masthead";
+import { mastheadDateline } from "@/utils/formatters";
+import { LiveAttendanceTicker } from "./LiveAttendanceTicker";
 
 interface EventGatePageProps {
   params: Promise<{ slug: string }>;
@@ -13,11 +15,6 @@ interface EventGatePageProps {
   mode: "in" | "out";
 }
 
-/**
- * Shared shell for the event gate terminals. The check-in and check-out routes
- * load the same event and attendance payload and differ only in the terminal
- * mode, so the page body lives here.
- */
 export default async function EventGatePage({
   params,
   mode,
@@ -31,16 +28,30 @@ export default async function EventGatePage({
     GetEventAttendance(event.id),
   ]);
 
+  const isLogin = mode === "in";
+  const todayFormatted = mastheadDateline();
+
   return (
-    <PageSection>
-      <PageContainer className="gap-6">
+    <div className="flex flex-col">
+      <LiveAttendanceTicker
+        eventId={event.id}
+        initialCheckins={checkins}
+        mode={mode}
+      />
+      <Masthead
+        title="The CIT TIMELINE"
+        left={`Event ID ${event.id.slice(0, 8).toUpperCase()}`}
+        right={todayFormatted}
+      />
+
+      <main className="max-w-7xl mx-auto w-full px-4 sm:px-8 py-6">
         <GateTerminal
           event={event}
           mode={mode}
           initialCheckins={checkins}
           initialAttendance={attendance}
         />
-      </PageContainer>
-    </PageSection>
+      </main>
+    </div>
   );
 }

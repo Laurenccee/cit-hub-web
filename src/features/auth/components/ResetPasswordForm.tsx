@@ -5,7 +5,8 @@ import { useTransition } from 'react';
 import { SubmitHandler, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
-import { ArrowRight, Loader2, RectangleEllipsis } from 'lucide-react';
+import { HugeiconsIcon } from '@hugeicons/react';
+import { ArrowRight, Loading02Icon, LockPasswordIcon } from '@hugeicons/core-free-icons';
 
 import { Button } from '@/components/ui/button';
 import { ResetPasswordData, ResetPasswordSchema } from '../schema/auth';
@@ -45,15 +46,15 @@ export default function ResetPasswordForm() {
     };
 
     return (
-        <form onSubmit={handleSubmit(handlePasswordReset)} id="reset-password-form" className="flex flex-col gap-6">
+        <form onSubmit={handleSubmit(handlePasswordReset)} id="reset-password-form" className="flex flex-col gap-4">
             <InputField
                 name="password"
-                label="Password"
+                label="New Password"
                 control={control}
                 isPending={isPending}
                 type="password"
-                placeholder="Enter Password"
-                leadingIcon={<RectangleEllipsis size={18} />}
+                placeholder="Enter new password"
+                leadingIcon={<HugeiconsIcon icon={LockPasswordIcon} color="currentColor" strokeWidth={1.5} />}
             />
             <PasswordRulesCard password={passwordValue} />
 
@@ -62,18 +63,12 @@ export default function ResetPasswordForm() {
                 form="reset-password-form"
                 disabled={isPending}
                 size="xl"
-                className="w-full text-xs tracking-[0.25em] uppercase transition-all active:scale-[0.98]"
+                className="w-full"
             >
-                {isPending ? (
-                    <span className="flex items-center gap-2">
-                        Updating <Loader2 size={16} className="animate-spin" />
-                    </span>
-                ) : (
-                    <span className="flex items-center gap-2">
-                        Reset Password <ArrowRight size={16} strokeWidth={1.5} />
-                    </span>
-                )}
+                {isPending ? 'Updating...' : 'Reset Password'}
+                <HugeiconsIcon icon={isPending ? Loading02Icon : ArrowRight} className={isPending ? 'animate-spin' : ''} />
             </Button>
         </form>
     );
 }
+

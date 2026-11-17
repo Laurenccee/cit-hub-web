@@ -8,11 +8,13 @@ interface CardEmptyStateProps {
 
 export function CardEmptyState({ icon, title, description }: CardEmptyStateProps) {
     return (
-        <div className="flex flex-col items-center justify-center py-10 text-center gap-2">
-            <div className="bg-muted rounded-full p-3">{icon}</div>
+        <div className="flex flex-col items-center justify-center gap-3 border-2 border-dashed border-foreground/40 bg-background px-4 py-8 text-center">
+            <div className="flex size-10 items-center justify-center border-2 border-foreground bg-secondary text-muted-foreground">
+                {icon}
+            </div>
             <div className="space-y-1">
-                <p className="text-sm font-medium text-muted-foreground">{title}</p>
-                <p className="text-xs text-muted-foreground/70">{description}</p>
+                <p className="font-teletype text-[10px] font-bold uppercase tracking-widest text-primary">{title}</p>
+                <p className="font-press-serif text-xs italic leading-relaxed text-muted-foreground">{description}</p>
             </div>
         </div>
     );

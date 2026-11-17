@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { academicYearLabel } from "@/utils/formatters";
 import type { EventItem } from "../types";
 
 interface EventsWireTickerProps {
@@ -125,7 +126,7 @@ export function EventsWireTicker({
         <span>PORTAL: CIT ACADEMIC GATEWAY</span>
         <span>•</span>
         <span className="text-background font-bold bg-background/10 px-1.5 py-0.5">
-          AY 2025–2026
+          AY {academicYearLabel()}
         </span>
       </div>
     </div>

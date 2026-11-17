@@ -14,7 +14,11 @@ import type {
 import { logDeskCheckinAction, getRecentCheckinsAction } from "../action/desk-checkin";
 import { deleteAttendanceRecordAction } from "../action/desk-admin";
 import { getRosterSnapshotAction } from "../action/roster";
-import { createClientId, createDebouncer } from "../utils";
+import {
+  createClientId,
+  createDebouncer,
+  subscribeToAttendance,
+} from "../utils";
 import {
   countPendingTaps,
   enqueueTap,
@@ -112,7 +116,7 @@ export function useScanTerminal({
 
         // A no-op enqueue means this device cannot store taps at all.
         if (queued === 0) {
-          const message = "Offline, and this device cannot store taps. Reconnect to record.";
+          const message = "You're offline and this device can't save scans. Reconnect to record it.";
           setScan({ kind: "error", message });
           setLastResult({ student: cached, identifier: uid, message, tone: "error", at: clientTimestamp });
           return;
@@ -124,7 +128,7 @@ export function useScanTerminal({
         setScan({ kind: "queued", message, direction });
         setLastResult({ student: cached, identifier: uid, message, tone: "queued", at: clientTimestamp });
       } catch {
-        const message = "Offline, and this device cannot store taps. Reconnect to record.";
+        const message = "You're offline and this device can't save scans. Reconnect to record it.";
         setScan({ kind: "error", message });
         setLastResult({ student: null, identifier: uid, message, tone: "error", at: clientTimestamp });
       }
@@ -347,28 +351,11 @@ export function useScanTerminal({
     };
 
     const debouncedSync = createDebouncer();
-    let unsubscribe: (() => void) | undefined;
-
-    // Realtime is an enhancement over the poll below, so the Supabase client
-    // is loaded on demand instead of blocking the terminal's first load.
-    void import("@/lib/supabase/client").then(({ createClient }) => {
-      if (cancelled) return;
-      const supabase = createClient();
-      const channel = supabase
-        .channel(`attendance:${eventId}`)
-        .on(
-          "postgres_changes",
-          {
-            event: "*",
-            schema: "public",
-            table: "event_attendance",
-            filter: `event_id=eq.${eventId}`,
-          },
-          () => debouncedSync.schedule(() => void sync()),
-        )
-        .subscribe();
-      unsubscribe = () => void supabase.removeChannel(channel);
-    });
+    const unsubscribe = subscribeToAttendance(
+      eventId,
+      "attendance",
+      () => debouncedSync.schedule(() => void sync()),
+    );
 
     // Fallback for when realtime is unavailable, and to self-heal after the
     // socket reconnects.
@@ -378,7 +365,7 @@ export function useScanTerminal({
       cancelled = true;
       window.clearInterval(timer);
       debouncedSync.cancel();
-      unsubscribe?.();
+      unsubscribe();
     };
   }, [eventId]);
 

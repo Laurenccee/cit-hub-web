@@ -12,12 +12,18 @@ import { toast } from "sonner";
 import { usePathname, useRouter } from "next/navigation";
 import { signOutAction } from "@/features/auth/action";
 import { ROUTES } from "@/utils/constants/routes";
-import { ArrowRight, LogOut, Bell } from "lucide-react";
+import { academicYearLabel } from "@/utils/formatters";
+import { ArrowRight, Loader2, LogOut } from "lucide-react";
+
+/** Thin ink rule that separates the control clusters in the desk bar. */
+function HeaderRule({ className }: { className?: string }) {
+  return <span aria-hidden className={cn("h-6 w-px shrink-0 bg-foreground/25", className)} />;
+}
 
 function HeaderShell({ children }: { children: React.ReactNode }) {
   return (
-    <header className="sticky top-0 z-50 w-full border-b-2 border-foreground bg-card/95 backdrop-blur font-[family-name:var(--font-teletype)]">
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-2.5 md:px-8">
+    <header className="sticky top-0 z-50 w-full border-b-2 border-foreground bg-card/95 backdrop-blur">
+      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 md:px-8">
         {children}
       </div>
     </header>
@@ -26,20 +32,24 @@ function HeaderShell({ children }: { children: React.ReactNode }) {
 
 function BrandMark({ withText = true }: { withText?: boolean }) {
   return (
-    <Link href={ROUTES.HOME} className="flex items-center gap-2.5 group transition-opacity">
-      {/* CIT badge chip — solid crimson, press-style */}
-      <span className="flex h-8 w-8 items-center justify-center bg-primary text-primary-foreground font-[family-name:var(--font-grotesque)] font-bold text-xs border border-foreground shadow-[1px_1px_0px_currentColor]">
+    <Link
+      href={ROUTES.HOME}
+      aria-label="CIT Academic Gateway — home"
+      className="group flex min-w-0 shrink-0 items-center gap-2.5"
+    >
+      {/* Press plate — square ink frame with the offset-shadow lift on hover. */}
+      <span className="flex size-8 shrink-0 items-center justify-center border-2 border-foreground bg-primary font-grotesque text-[13px] font-bold leading-none tracking-label-tight text-primary-foreground press-shadow-sm transition-transform duration-150 group-hover:-translate-y-0.5 group-active:translate-x-[2px] group-active:translate-y-[2px] group-active:shadow-none">
         CIT
       </span>
       {withText && (
-        <div className="flex flex-col leading-none">
-          <span className="font-[family-name:var(--font-grotesque)] font-bold uppercase tracking-wider text-sm text-foreground group-hover:text-primary transition-colors leading-tight">
+        <span className="hidden min-w-0 flex-col leading-none sm:flex">
+          <span className="truncate font-grotesque text-[13px] font-bold uppercase leading-none tracking-label-wide text-foreground transition-colors group-hover:text-primary">
             CIT Academic Gateway
           </span>
-          <span className="text-[9px] uppercase tracking-widest text-muted-foreground leading-none mt-0.5">
+          <span className="mt-1 hidden truncate font-teletype text-[9px] font-bold uppercase leading-none tracking-label-wider text-muted-foreground md:block">
             Central Collegiate Portal
           </span>
-        </div>
+        </span>
       )}
     </Link>
   );
@@ -47,8 +57,9 @@ function BrandMark({ withText = true }: { withText?: boolean }) {
 
 function AcademicYearBadge() {
   return (
-    <span className="hidden sm:inline-flex items-center gap-1 border border-foreground bg-secondary px-2 py-0.5 text-muted-foreground font-bold uppercase tracking-wider text-[10px]">
-      AY 2025–26
+    <span className="hidden h-8 items-center gap-1.5 border-2 border-foreground bg-secondary px-2 font-teletype text-[10px] font-bold uppercase tracking-label-wide text-foreground xl:inline-flex">
+      <span className="text-muted-foreground">AY</span>
+      {academicYearLabel()}
     </span>
   );
 }
@@ -88,35 +99,51 @@ function NavLinks({
   pathname: string;
 }) {
   return (
-    <nav className="hidden items-center md:flex border-l border-r border-border divide-x divide-border ml-2">
-      {links.map(({ label, href }) => (
-        <Link
-          key={href}
-          href={href}
-          className={cn(
-            "px-3 py-1 font-[family-name:var(--font-grotesque)] font-bold uppercase tracking-wider text-[11px] transition-colors",
-            pathname === href
-              ? "bg-primary text-primary-foreground"
-              : "text-muted-foreground hover:text-primary",
-          )}
-        >
-          {label}
-        </Link>
-      ))}
+    <nav
+      aria-label="Primary"
+      className="hidden h-8 items-stretch divide-x-2 divide-foreground border-2 border-foreground bg-card lg:flex"
+    >
+      {links.map(({ label, href }) => {
+        // Prefix match keeps the desk lit on nested routes (/events/[slug]).
+        const active = pathname === href || pathname.startsWith(`${href}/`);
+
+        return (
+          <Link
+            key={href}
+            href={href}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "flex items-center px-2.5 font-teletype text-[10px] font-bold uppercase tracking-label-wide outline-none transition-colors",
+              active
+                ? "bg-foreground text-background"
+                : "text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:bg-secondary focus-visible:text-foreground",
+            )}
+          >
+            {label}
+          </Link>
+        );
+      })}
     </nav>
   );
 }
 
 function SignOutButton({ onSignOut, isPending }: { onSignOut: () => void; isPending: boolean }) {
   return (
-    <button
+    <Button
+      variant="ghost"
+      size="default"
       onClick={onSignOut}
       disabled={isPending}
-      className="hover:text-primary transition-colors flex items-center gap-1 font-bold text-[10px] uppercase tracking-wider text-muted-foreground"
+      className="gap-1.5 px-2.5 text-muted-foreground hover:text-foreground"
     >
-      <LogOut className="h-3.5 w-3.5" />
-      <span className="hidden sm:inline">Sign Out</span>
-    </button>
+      {isPending ? (
+        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+      ) : (
+        <LogOut className="h-3.5 w-3.5" />
+      )}
+      <span className="hidden sm:inline">{isPending ? "Signing out" : "Sign out"}</span>
+      <span className="sr-only sm:hidden">Sign out</span>
+    </Button>
   );
 }
 
@@ -125,8 +152,8 @@ function SignInButton({ isPending }: { isPending: boolean }) {
   return (
     <Button
       onClick={() => router.push(ROUTES.SIGN_IN)}
-      size="sm"
-      className="gap-1.5 font-[family-name:var(--font-grotesque)] font-bold uppercase tracking-wider text-xs"
+      size="default"
+      className="gap-1.5 px-2.5"
       disabled={isPending}
     >
       Sign In
@@ -145,13 +172,7 @@ function AuthAction({
   isPending: boolean;
 }) {
   return isAuthenticated ? (
-    <>
-      <button className="relative p-1 hover:text-primary transition-colors" title="Notifications">
-        <Bell className="h-4 w-4" />
-      </button>
-      <div className="h-4 w-px bg-border" />
-      <SignOutButton onSignOut={onSignOut} isPending={isPending} />
-    </>
+    <SignOutButton onSignOut={onSignOut} isPending={isPending} />
   ) : (
     <SignInButton isPending={isPending} />
   );
@@ -176,8 +197,9 @@ export default function NavigationBar() {
     return (
       <HeaderShell>
         <BrandMark withText={false} />
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-2">
           <ThemeToggle />
+          <HeaderRule />
           <SignOutButton onSignOut={handleSignOut} isPending={isPending} />
         </div>
       </HeaderShell>
@@ -186,13 +208,14 @@ export default function NavigationBar() {
 
   return (
     <HeaderShell>
-      <div className="flex items-center gap-6">
+      <div className="flex min-w-0 items-center gap-4">
         <BrandMark />
         {isAuthenticated && navLinks}
       </div>
-      <div className="flex items-center gap-3 text-[11px]">
+      <div className="flex shrink-0 items-center gap-2">
         <AcademicYearBadge />
         <ThemeToggle />
+        <HeaderRule className="hidden sm:block" />
         {authAction}
         <MobileNav
           onSignOut={handleSignOut}

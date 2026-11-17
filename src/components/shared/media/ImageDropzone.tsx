@@ -69,31 +69,31 @@ const VARIANT_CONFIG = {
         aspect: 1 as const,
         cropperAspect: 1 as const,
         containerClass:
-            'relative h-full aspect-square max-h-full rounded-full border flex flex-col items-center justify-center gap-2 cursor-pointer transition-colors overflow-hidden',
+            'relative h-full aspect-square max-h-full rounded-none border-2 border-dashed bg-secondary/40 flex flex-col items-center justify-center gap-1 cursor-pointer transition-colors overflow-hidden',
         dialogMaxW: 'max-w-sm',
         showClear: false,
         showDescription: false,
-        cropPreviewClass: 'relative w-full aspect-square bg-black rounded-md overflow-hidden',
+        cropPreviewClass: 'relative w-full aspect-square bg-black overflow-hidden',
     },
     news: {
         aspect: 16 / 9,
         cropperAspect: 16 / 9,
         containerClass:
-            'relative w-full aspect-video rounded-lg border-2 border-dashed flex flex-col items-center justify-center gap-2 cursor-pointer transition-colors overflow-hidden',
+            'relative w-full aspect-video rounded-none border-2 border-dashed flex flex-col items-center justify-center gap-2 cursor-pointer transition-colors overflow-hidden',
         dialogMaxW: 'max-w-lg',
         showClear: true,
         showDescription: true,
-        cropPreviewClass: 'relative w-full aspect-video bg-black rounded-md overflow-hidden',
+        cropPreviewClass: 'relative w-full aspect-video bg-black overflow-hidden',
     },
     onboarding: {
         aspect: 1 as const,
         cropperAspect: 1 as const,
         containerClass:
-            'relative h-full aspect-square max-h-full rounded-full border-2 border-dashed border-primary/30 bg-primary/[0.03] flex flex-col items-center justify-center gap-4 cursor-pointer transition-colors overflow-hidden hover:border-primary/50',
+            'relative h-full aspect-square max-h-full rounded-none border-2 border-dashed border-foreground/40 bg-background flex flex-col items-center justify-center gap-4 cursor-pointer transition-colors overflow-hidden hover:border-foreground',
         dialogMaxW: 'max-w-sm',
         showClear: false,
         showDescription: false,
-        cropPreviewClass: 'relative w-full aspect-square bg-black rounded-md overflow-hidden',
+        cropPreviewClass: 'relative w-full aspect-square bg-black rounded-none overflow-hidden',
     },
 } satisfies Record<string, object>;
 
@@ -136,17 +136,29 @@ function useCropper(
 }
 
 function DropzonePlaceholder({ variant, isDragging }: { variant: Variant; isDragging: boolean }) {
+    if (variant === 'avatar') {
+        return (
+            <>
+                <ImagePlus size={18} className="text-muted-foreground/60" />
+                <p className="text-muted-foreground px-1 text-center text-micro leading-tight">
+                    {isDragging ? 'Drop photo' : 'Upload photo'}
+                </p>
+            </>
+        );
+    }
     if (variant === 'onboarding') {
         return (
             <>
-                <span className="flex size-16 items-center justify-center rounded-full bg-card shadow-sm">
+                <span className="flex size-16 items-center justify-center rounded-none border-2 border-foreground bg-background">
                     <ImagePlus size={28} className="text-primary" />
                 </span>
                 <span className="flex flex-col gap-1 px-6 text-center">
-                    <span className="text-base font-semibold text-foreground">
+                    <span className="text-sm font-grotesque font-bold uppercase tracking-wider text-foreground">
                         {isDragging ? 'Drop photo here' : 'Click or drag photo here'}
                     </span>
-                    <span className="text-xs text-muted-foreground">High-res portrait preferred</span>
+                    <span className="text-micro text-muted-foreground">
+                        High-res portrait preferred
+                    </span>
                 </span>
             </>
         );
@@ -154,12 +166,7 @@ function DropzonePlaceholder({ variant, isDragging }: { variant: Variant; isDrag
     return (
         <>
             <ImagePlus size={24} className="text-muted-foreground/50" />
-            <p
-                className={cn(
-                    'text-muted-foreground text-center px-2',
-                    variant === 'avatar' ? 'text-micro' : 'text-xs',
-                )}
-            >
+            <p className="text-muted-foreground text-center px-2 text-xs">
                 {isDragging ? 'Drop to upload' : 'Click or drag to upload'}
             </p>
         </>

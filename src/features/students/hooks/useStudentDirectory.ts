@@ -5,6 +5,22 @@ import type { DirectoryStudent, MajorFilter } from "../types";
 
 const pageSize = 8;
 
+/** Year-level options, in registry order, keyed by the prefix used for filtering. */
+export const YEAR_LEVELS = [
+  { value: "1st", label: "1st Year" },
+  { value: "2nd", label: "2nd Year" },
+  { value: "3rd", label: "3rd Year" },
+  { value: "4th", label: "4th Year" },
+] as const;
+
+/** Credential states, mirroring `DirectoryStudent["rfidStatus"]`. */
+export const RFID_OPTIONS = [
+  { value: "linked", label: "Linked" },
+  { value: "unlinked", label: "Not linked" },
+] as const;
+
+const YEAR_VALUES = new Set<string>(YEAR_LEVELS.map((level) => level.value));
+
 interface UseStudentDirectoryProps {
   students: DirectoryStudent[];
 }
@@ -20,6 +36,8 @@ interface UseStudentDirectoryReturn {
   setMajor: (value: MajorFilter) => void;
   setPage: (page: number) => void;
   counts: Record<string, number>;
+  yearCounts: Record<string, number>;
+  rfidCounts: Record<string, number>;
   filtered: DirectoryStudent[];
   visible: DirectoryStudent[];
   showingFrom: number;
@@ -44,6 +62,24 @@ export function useStudentDirectory({
     for (const s of students) {
       if (!s.majorCode) continue;
       result[s.majorCode] = (result[s.majorCode] ?? 0) + 1;
+    }
+    return result;
+  }, [students]);
+
+  const yearCounts = useMemo(() => {
+    const result: Record<string, number> = { all: students.length };
+    for (const s of students) {
+      const key = s.yearLevel.trim().toLowerCase().slice(0, 3);
+      if (!YEAR_VALUES.has(key)) continue;
+      result[key] = (result[key] ?? 0) + 1;
+    }
+    return result;
+  }, [students]);
+
+  const rfidCounts = useMemo(() => {
+    const result: Record<string, number> = { all: students.length };
+    for (const s of students) {
+      result[s.rfidStatus] = (result[s.rfidStatus] ?? 0) + 1;
     }
     return result;
   }, [students]);
@@ -106,6 +142,8 @@ export function useStudentDirectory({
     setMajor,
     setPage,
     counts,
+    yearCounts,
+    rfidCounts,
     filtered,
     visible,
     showingFrom,

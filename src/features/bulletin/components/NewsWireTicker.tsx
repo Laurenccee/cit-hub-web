@@ -13,15 +13,6 @@ interface TickerItem {
   createdAt?: string;
 }
 
-const DEFAULT_DISPATCHES: TickerItem[] = [
-  { id: "v1", title: "MIDTERM EXAMINATION SCHEDULE SLATED FOR FOUNDERS HALL", slug: "#" },
-  { id: "v2", title: "ANNUAL ALL-CAMPUS TECHNOLOGY EXPOSITION COMMENCES THIS FORTNIGHT", slug: "#" },
-  { id: "v3", title: "SENATE ORDINANCE 1964-B: HOLLERITH CARD COMPLIANCE MANDATED", slug: "#" },
-  { id: "v4", title: "RESEARCH FELLOWSHIPS ANNOUNCED BY KEITHSTON INDUSTRIAL FOUNDATION", slug: "#" },
-  { id: "v5", title: "DEAN'S DISTINGUISHED HONOR ROLL TRANSMISSIONS NOW POSTED AT GATE #1", slug: "#" },
-  { id: "v6", title: "NEW ARCHIVAL TELETYPE TERMINAL INSTALLED IN CENTRAL QUADRANGLE", slug: "#" },
-];
-
 function ensureMinimumItems(list: TickerItem[], min = 6): TickerItem[] {
   if (list.length === 0) return [];
   let result = [...list];
@@ -32,15 +23,29 @@ function ensureMinimumItems(list: TickerItem[], min = 6): TickerItem[] {
 }
 
 export function NewsWireTicker({ news, className = "" }: NewsWireTickerProps) {
-  const baseItems: TickerItem[] =
-    news.length > 0
-      ? news.map((n) => ({
-          id: n.id,
-          title: n.title,
-          slug: n.slug,
-          createdAt: n.created_at,
-        }))
-      : DEFAULT_DISPATCHES;
+  const baseItems: TickerItem[] = news.map((n) => ({
+    id: n.id,
+    title: n.title,
+    slug: n.slug,
+    createdAt: n.created_at,
+  }));
+
+  if (baseItems.length === 0) {
+    return (
+      <div
+        className={`bg-foreground text-background border-b-2 border-foreground text-[11px] font-teletype flex items-stretch overflow-hidden select-none tracking-widest uppercase ${className}`}
+      >
+        <div className="bg-primary text-primary-foreground px-3 sm:px-4 py-2 font-bold shrink-0 z-10 flex items-center gap-2 border-r-2 border-foreground">
+          <span className="whitespace-nowrap font-bold text-2xs">
+            CIT WIRE BULLETIN
+          </span>
+        </div>
+        <div className="flex min-w-0 flex-1 items-center px-4 py-2 font-semibold text-background/70">
+          NO PUBLISHED DISPATCHES • CHECK BACK SOON
+        </div>
+      </div>
+    );
+  }
 
   const items = ensureMinimumItems(baseItems, 6);
 

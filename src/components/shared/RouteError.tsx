@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
+import { NoticeDesk } from "@/components/shared/NoticeDesk";
 import { ROUTES } from "@/utils/constants/routes";
 
 interface RouteErrorProps {
@@ -25,23 +26,19 @@ export function RouteError({ error, retry }: RouteErrorProps) {
   }, [error]);
 
   return (
-    <section className="flex flex-1 flex-col items-center justify-center gap-4 px-4 py-16 text-center">
-      <h1 className="text-title">Something went wrong</h1>
-      <p className="max-w-md text-sm text-muted-foreground">
-        We couldn&apos;t load this page. You can try again, or head back to the
-        home page.
-      </p>
-      {digest && (
-        <p className="font-mono text-xs text-muted-foreground">
-          Reference: {digest}
-        </p>
-      )}
-      <div className="flex gap-2">
-        <Button onClick={() => retry()}>Try again</Button>
-        <Button asChild variant="outline">
-          <Link href={ROUTES.HOME}>Go home</Link>
-        </Button>
-      </div>
-    </section>
+    <NoticeDesk
+      code="500"
+      title="Dispatch Interrupted"
+      description="This page failed to print. Try the press again, or return to the front page."
+      reference={digest}
+      actions={
+        <>
+          <Button onClick={() => retry()}>Try Again</Button>
+          <Button asChild variant="outline">
+            <Link href={ROUTES.HOME}>Go Home</Link>
+          </Button>
+        </>
+      }
+    />
   );
 }

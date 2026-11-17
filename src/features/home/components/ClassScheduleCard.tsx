@@ -1,73 +1,79 @@
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Card, CardHeader, CardTitle, CardContent, CardFooter } from '@/components/ui/card';
-import { CardEmptyState } from '@/components/shared/CardEmptyState';
-import { ScheduleItemProps } from '../types';
 import { Clock, BookOpenCheck } from 'lucide-react';
+import { ScheduleItemProps } from '../types';
+import { Card } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { PanelHeader } from '@/components/shared/PanelHeader';
+import { CardEmptyState } from '@/components/shared/CardEmptyState';
+
+function statusVariant(status: ScheduleItemProps['status']) {
+    if (status === 'Cancelled') return 'destructive' as const;
+    if (status === 'Ongoing') return 'default' as const;
+    if (status === 'Done') return 'outline' as const;
+    return 'outline' as const;
+}
 
 export default function ClassScheduleCard({ schedule = [] }: { schedule: ScheduleItemProps[] }) {
     const hasSchedule = schedule && schedule.length > 0;
+    const countLabel = hasSchedule
+        ? `${schedule.length} ${schedule.length === 1 ? 'Class' : 'Classes'}`
+        : '0 Classes';
 
     return (
-        <Card className="flex flex-col h-full">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-subtitle">Today&apos;s Schedule</CardTitle>
-                <Badge variant="outline" className="ml-2 text-xs">
-                    {hasSchedule ? `${schedule.length} ${schedule.length === 1 ? 'Class' : 'Classes'}` : '0 Classes'}
-                </Badge>
-            </CardHeader>
+        <Card className="gap-0 py-0">
+            <PanelHeader
+                title="Today's Schedule"
+                actions={
+                    <Badge variant="outline" size="sm" className="border-background/50 bg-transparent text-background">
+                        {countLabel}
+                    </Badge>
+                }
+            />
 
-            <CardContent className="flex flex-col flex-1">
+            <div className="flex-1 p-3">
                 {hasSchedule ? (
-                    <div className="flex flex-col gap-3">
+                    <ul className="divide-y divide-dashed divide-border">
                         {schedule.map((scheduleItem) => (
-                            <div key={scheduleItem.id} className="grid grid-cols-6 items-center gap-2.5 group">
-                                <div className="col-span-1 flex items-center justify-center aspect-square rounded-md border bg-accent transition-colors group-hover:bg-primary/10">
+                            <li key={scheduleItem.id} className="flex items-start gap-3 py-2 first:pt-0 last:pb-0">
+                                <span className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-foreground bg-secondary">
                                     <Clock className="h-4 w-4 text-primary" />
-                                </div>
+                                </span>
 
-                                <div className="col-span-4">
-                                    <h3 className="text-sm font-semibold text-primary leading-tight">
+                                <div className="min-w-0 flex-1">
+                                    <h4 className="truncate font-grotesque text-sm font-bold uppercase tracking-tight text-foreground">
                                         {scheduleItem.class}
-                                    </h3>
-                                    <p className="text-xs text-muted-foreground">
+                                    </h4>
+                                    <p className="font-teletype text-[10px] uppercase tracking-wider text-muted-foreground">
                                         {scheduleItem.room} • {scheduleItem.type}
                                     </p>
-                                    <p className="text-xs text-muted-foreground/80 mt-0.5">
+                                    <p className="mt-0.5 font-teletype text-[10px] text-muted-foreground">
                                         {scheduleItem.startTime} – {scheduleItem.endTime}
                                     </p>
                                 </div>
 
-                                <div className="col-span-1 flex justify-end">
-                                    <Badge
-                                        variant={scheduleItem.status === 'Cancelled' ? 'destructive' : 'secondary'}
-                                        className="text-2xs px-1.5 py-0"
-                                    >
-                                        {scheduleItem.status}
-                                    </Badge>
-                                </div>
-                            </div>
+                                <Badge variant={statusVariant(scheduleItem.status)} size="sm" className="shrink-0">
+                                    {scheduleItem.status}
+                                </Badge>
+                            </li>
                         ))}
-                    </div>
+                    </ul>
                 ) : (
                     <CardEmptyState
-                        icon={<BookOpenCheck className="h-8 w-8 text-muted-foreground" />}
-                        title="No classes scheduled"
-                        description="Enjoy your free time or catch up on studies! Check your syllabus for upcoming quizzes."
+                        icon={<BookOpenCheck className="h-5 w-5" />}
+                        title="No classes filed"
+                        description="No class sittings are scheduled for today. Consult your syllabus for upcoming examinations."
                     />
                 )}
-            </CardContent>
+            </div>
 
-            <CardFooter className="mt-auto pt-4">
-                <Button
-                    size="lg"
-                    variant="outline"
-                    className="w-full h-10 text-sm"
+            <div className="border-t-2 border-foreground p-3">
+                <button
+                    type="button"
                     disabled={!hasSchedule}
+                    className="block w-full border-2 border-foreground py-1.5 text-center font-teletype text-[10px] font-bold uppercase tracking-widest transition-colors hover:bg-foreground hover:text-background disabled:cursor-not-allowed disabled:opacity-40"
                 >
                     View Full Schedule
-                </Button>
-            </CardFooter>
+                </button>
+            </div>
         </Card>
     );
 }

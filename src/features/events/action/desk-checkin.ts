@@ -150,7 +150,7 @@ type AttendanceRow = Omit<DeskCheckinRecord, 'created_at'>;
 const ATTENDANCE_COLUMNS = 'id, event_id, check_in, check_out, student_id';
 
 function tapRecordedResult(student: DeskStudent, record: DeskCheckinRecord): DeskCheckinResult {
-  return { success: true, message: 'Tap already recorded.', student, record };
+  return { success: true, message: 'This card was already scanned.', student, record };
 }
 
 function dbFailureResult(
@@ -355,7 +355,7 @@ export async function logDeskCheckinAction(
 ): Promise<DeskCheckinResult> {
   const trimmed = identifier.trim();
   if (!trimmed) {
-    return { success: false, message: 'Empty card UID.' };
+    return { success: false, message: 'Enter a student ID or scan a card first.' };
   }
 
   const clientId = context?.clientId?.trim() || null;
@@ -403,7 +403,7 @@ export async function getRecentCheckinsAction(eventId: string): Promise<{
   if (!eventId) return fallback;
 
   const [checkinsResult, attendance] = await Promise.all([
-    GetDeskCheckins(eventId, 5),
+    GetDeskCheckins(eventId, 20),
     GetEventAttendance(eventId),
   ]);
 

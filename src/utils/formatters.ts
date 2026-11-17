@@ -20,6 +20,18 @@ export function formatDate(date: Date | string) {
   return phDateFormatter.format(d);
 }
 
+/** The dateline printed under every public masthead. */
+export function mastheadDateline(date: Date = new Date()) {
+  return date
+    .toLocaleDateString("en-US", {
+      weekday: "long",
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    })
+    .toUpperCase();
+}
+
 export function formatDayDate(
   date: Date | string,
   type: "long" | "short" | "dd" | "MMM" = "long",
@@ -74,4 +86,31 @@ export function formatDateShort(dateStr: string) {
     month: "short",
     day: "numeric",
   });
+}
+
+/**
+ * The academic year label for a date, running August → July, e.g. `2026–27`.
+ * Keeps the header stamp honest instead of hardcoding a stale school year.
+ */
+export function academicYearLabel(date: Date = new Date()) {
+  const startYear = date.getMonth() >= 7 ? date.getFullYear() : date.getFullYear() - 1;
+  const endYear = (startYear + 1) % 100;
+  return `${startYear}–${endYear.toString().padStart(2, "0")}`;
+}
+
+/**
+ * Every spelling of one academic year, so a roster stored as `2026-2027` still
+ * matches the `2026–27` label the app prints. Hyphen and en dash, short and
+ * long end year.
+ */
+export function academicYearAliases(date: Date = new Date()) {
+  const startYear = date.getMonth() >= 7 ? date.getFullYear() : date.getFullYear() - 1;
+  const endShort = ((startYear + 1) % 100).toString().padStart(2, "0");
+  const endFull = `${startYear + 1}`;
+  return [
+    `${startYear}–${endShort}`,
+    `${startYear}-${endShort}`,
+    `${startYear}–${endFull}`,
+    `${startYear}-${endFull}`,
+  ];
 }

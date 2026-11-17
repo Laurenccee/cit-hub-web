@@ -1,6 +1,7 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 import InputField from '@/components/shared/forms/InputField';
 import { Label } from '@/components/ui/label';
@@ -26,8 +27,9 @@ export function EducationStep({ control, isPending }: EducationStepProps) {
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-4">
         {fields.map((field, index) => (
-          <div key={field.id} className="flex flex-col gap-4 p-4 bg-muted/30 rounded-lg">
-            <div className="flex items-start justify-between gap-4">
+          <div key={field.id} className="gap-0 py-0 press-shadow">
+            <CardContent className="p-3">
+              <div className="flex items-start justify-between gap-4">
               <h3 className="font-medium">Degree {index + 1}</h3>
               {fields.length > 1 && (
                 <Button
@@ -88,7 +90,9 @@ export function EducationStep({ control, isPending }: EducationStepProps) {
                   control={control}
                   render={({ field }) => (
                     <div className="flex flex-col gap-2">
-                      <Label className="text-sm font-medium">Status</Label>
+                      <Label className="text-xs font-teletype font-bold uppercase tracking-wider text-muted-foreground">
+                        Status
+                      </Label>
                       <div className="flex h-10 items-center gap-3">
                         <Switch
                           checked={field.value}
@@ -105,6 +109,7 @@ export function EducationStep({ control, isPending }: EducationStepProps) {
                 />
               </div>
             </div>
+            </CardContent>
           </div>
         ))}
 

@@ -3,19 +3,19 @@
 import Image from "next/image";
 import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { StudentTableRowProps } from "../types";
 import EditStudentDialog from "./EditStudentDialog";
-import PromoteToPioneerButton from "./PromoteToPioneerButton";
+import SeatAppointmentButton from "./SeatAppointmentButton";
 import RfidLinkButton from "./RfidLinkButton";
+import { SEAT_DESKS } from "../constants/seats";
 import { cn } from "@/lib/utils";
 
 const avatarPalette = [
-  "bg-primary/10 text-primary",
+  "bg-primary text-primary-foreground",
   "bg-secondary text-secondary-foreground",
   "bg-accent text-accent-foreground",
-  "bg-muted text-muted-foreground",
   "bg-primary/5 text-primary",
-  "bg-muted/70 text-muted-foreground",
 ];
 
 function avatarColor(name: string) {
@@ -36,7 +36,7 @@ function StudentAvatar({ student: s }: { student: RowStudent }) {
     <span className="relative shrink-0">
       <span
         className={cn(
-          "flex h-10 w-10 items-center justify-center overflow-hidden rounded-full text-xs font-bold",
+          "flex h-9 w-9 items-center justify-center overflow-hidden rounded-none border-2 border-foreground text-[10px] font-bold",
           !s.photoUrl && avatarColor(`${s.firstName} ${s.lastName}`),
         )}
       >
@@ -45,7 +45,7 @@ function StudentAvatar({ student: s }: { student: RowStudent }) {
             src={s.photoUrl}
             alt={`${s.firstName} ${s.lastName}`}
             fill
-            className="object-cover"
+            className="object-cover w-full h-full"
             sizes="40px"
           />
         ) : (
@@ -58,54 +58,21 @@ function StudentAvatar({ student: s }: { student: RowStudent }) {
 
 function RfidCell({ student: s }: { student: RowStudent }) {
   return (
-    <td className="px-4 py-3">
+    <td className="px-3 py-3">
       {s.rfidStatus === "linked" ? (
-        <span className="font-mono text-micro text-success">
+        <Badge variant="outline" className="text-micro font-teletype font-bold uppercase tracking-wider text-success border-success">
           UID: {s.rfidUid ?? "Linked"}
-        </span>
+        </Badge>
       ) : (
-        <span className="text-micro font-medium text-muted-foreground">Not Linked</span>
+        <Badge variant="outline" className="text-micro font-teletype font-bold uppercase tracking-wider text-muted-foreground border-dashed border-foreground/50 bg-transparent">
+          Not Linked
+        </Badge>
       )}
       {s.rfidNote && (
-        <p className="mt-1 text-micro font-medium text-muted-foreground">
+        <p className="mt-1 text-micro text-muted-foreground">
           {s.rfidNote}
         </p>
       )}
-    </td>
-  );
-}
-
-function ActionsCell({
-  student: s,
-  courses,
-  majors,
-}: StudentTableRowProps) {
-  return (
-    <td className="whitespace-nowrap px-4 py-3 text-right sm:px-5">
-      <span className="inline-flex items-center justify-end gap-1">
-        {s.source ? (
-          <EditStudentDialog
-            student={s.source}
-            courses={courses}
-            majors={majors}
-          />
-        ) : (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-lg"
-            aria-label={`Edit ${s.firstName} ${s.lastName}`}
-            className="cursor-pointer text-muted-foreground hover:text-foreground"
-          >
-            <Pencil className="h-4 w-4" />
-          </Button>
-        )}
-        <RfidLinkButton
-          studentId={s.id}
-          studentName={`${s.firstName} ${s.lastName}`}
-        />
-        {s.source && <PromoteToPioneerButton student={s.source} />}
-      </span>
     </td>
   );
 }
@@ -116,34 +83,70 @@ export default function StudentTableRow({
   majors,
 }: StudentTableRowProps) {
   return (
-    <tr className="transition-colors hover:bg-muted/50">
-      <td className="px-4 py-3 sm:px-5">
-        <div className="flex items-center gap-3">
+    <tr className="transition-colors hover:bg-background">
+      <td className="px-3 py-3 sm:px-5">
+        <div className="flex items-center gap-2">
           <StudentAvatar student={s} />
           <span className="min-w-0">
-            <span className="block truncate text-sm font-bold text-foreground">
+            <span className="block truncate text-sm font-grotesque font-bold uppercase leading-tight tracking-wide text-foreground">
               {s.firstName} {s.lastName}
             </span>
-            <span className="mt-0.5 block text-xs text-muted-foreground">
+            <span className="mt-0.5 block text-micro font-teletype uppercase tracking-wider text-muted-foreground">
               {s.yearLevel}
               {s.courseCode ? ` • ${s.courseCode}` : ""}
             </span>
           </span>
         </div>
       </td>
-      <td className="whitespace-nowrap px-4 py-3">
-        <span className="inline-flex rounded-md border border-border bg-card px-2 py-1 font-mono text-micro font-bold text-primary shadow-sm">
+      <td className="whitespace-nowrap px-3 py-3">
+        <span className="inline-flex rounded-none border-2 border-foreground px-2 py-0.5 font-teletype text-xs font-bold uppercase tracking-widest text-primary">
           {s.studentId}
         </span>
       </td>
-      <td className="px-4 py-3">
-        <p className="text-sm font-semibold text-foreground">{s.course}</p>
+      <td className="px-3 py-3">
+        <p className="text-sm font-semibold text-foreground truncate">{s.course}</p>
         {s.major && (
-          <p className="text-xs text-muted-foreground">Major in {s.major}</p>
+          <p className="text-micro text-muted-foreground truncate">Major in {s.major}</p>
         )}
       </td>
       <RfidCell student={s} />
-      <ActionsCell student={s} courses={courses} majors={majors} />
+      <td className="whitespace-nowrap px-2 py-3 text-right">
+        <span className="inline-flex items-center justify-end gap-1">
+          {s.source ? (
+            <EditStudentDialog
+              student={s.source}
+              courses={courses}
+              majors={majors}
+            />
+          ) : (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Edit ${s.firstName} ${s.lastName}`}
+              className="text-muted-foreground hover:text-foreground"
+            >
+              <Pencil className="h-3 w-3" />
+            </Button>
+          )}
+          <RfidLinkButton
+            studentId={s.id}
+            studentName={`${s.firstName} ${s.lastName}`}
+          />
+          {s.source && (
+            <>
+              <SeatAppointmentButton
+                student={s.source}
+                desk={SEAT_DESKS.PIONEER}
+              />
+              <SeatAppointmentButton
+                student={s.source}
+                desk={SEAT_DESKS.TECH_FORGE}
+              />
+            </>
+          )}
+        </span>
+      </td>
     </tr>
   );
 }

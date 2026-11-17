@@ -6,10 +6,10 @@ import {
   getStudentDirectory,
   getStudentsPageData,
 } from "@/features/students/action/queries";
-import ExportDirectoryCsvButton from "@/features/students/components/ExportDirectoryCsvButton";
-import RegisterStudentButton from "@/features/students/components/RegisterStudentButton";
 import StudentDirectory from "@/features/students/components/StudentDirectory";
-import { PageContainer, PageHeader, PageSection } from "@/components/layouts/PageLayout";
+import { DeskDispatchTicker } from "@/components/layouts/DeskDispatchTicker";
+import { Masthead } from "@/components/layouts/Masthead";
+import { mastheadDateline } from "@/utils/formatters";
 
 export default async function StudentsPage() {
   const current = await getCurrentUserProfile();
@@ -26,31 +26,39 @@ export default async function StudentsPage() {
     getStudentsPageData(),
   ]);
 
-  return (
-    <PageSection>
-      <PageContainer className="gap-6">
-        <PageHeader
-          eyebrow={
-            <span className="text-eyebrow text-primary">
-              Student Records
-            </span>
-          }
-          title="Student Directory"
-          description="Manage academic enrollments, student records, and RFID access credentials."
-          actions={
-            <div className="flex flex-wrap items-center gap-2">
-              <ExportDirectoryCsvButton students={directory} />
-              <RegisterStudentButton />
-            </div>
-          }
-        />
+  const roster = directory ?? [];
+  const todayFormatted = mastheadDateline();
 
-        <StudentDirectory
-          students={directory}
-          courses={courses}
-          majors={majors}
-        />
-      </PageContainer>
-    </PageSection>
+  return (
+    <div className="flex flex-col">
+      {/* REGISTRAR DISPATCH WIRE */}
+      <DeskDispatchTicker
+        label="CIT Registrar Dispatch"
+        headline="Official Register of Enrolled Students • The Student Gazette"
+        transmission="Student-Roll/Reg-04"
+        chips={[
+          { label: "Accreditation: Registrar Certified" },
+          {
+            label: `Enrolled: ${roster.length.toLocaleString()} on register`,
+            strong: true,
+          },
+        ]}
+      />
+
+      <Masthead
+        title="The Student Records"
+        tagline="Established Autumn Term 1928"
+        topLeft="Enrolled roster: pioneers, scholars & graduating class"
+        topCenter="The Metropolitan Collegiate Journal of CIT Record"
+        topRight="Registrar Archive Bureau • Section S"
+        left="Vol. XXXVII • Registrar Folio 04"
+        center="Official Student Guild, Pioneer Corps & Scholars Roster"
+        right={todayFormatted}
+      />
+
+      <div className="mx-auto w-full max-w-7xl space-y-8 px-4 py-6 sm:px-8">
+        <StudentDirectory students={roster} courses={courses} majors={majors} />
+      </div>
+    </div>
   );
 }

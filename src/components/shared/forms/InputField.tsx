@@ -36,14 +36,15 @@ function FieldHeader({
     showForgotLink: boolean;
 }) {
     return (
-        <div className="flex justify-between text-foreground">
+        <div className="flex items-baseline justify-between text-foreground">
             {label && (
-                <FieldLabel className="text-sm sm:text-sm" htmlFor={htmlFor}>
-                    {label}
-                </FieldLabel>
+                <FieldLabel htmlFor={htmlFor}>{label}</FieldLabel>
             )}
             {showForgotLink && (
-                <Link href={ROUTES.FORGET_PASSWORD} className="text-sm hover:text-foreground hover:underline">
+                <Link
+                    href={ROUTES.FORGET_PASSWORD}
+                    className="font-teletype text-[10px] font-bold uppercase tracking-widest text-primary hover:underline"
+                >
                     Forgot password?
                 </Link>
             )}
@@ -155,7 +156,7 @@ export default function InputField<TFieldValues extends FieldValues>({
                             autoComplete={typeProps.autoComplete}
                             placeholder={rest.placeholder}
                             disabled={isPending || disabled}
-                            className="placeholder:text-muted-foreground tracking-wide"
+                            className="placeholder:text-muted-foreground"
                             aria-invalid={fieldState.invalid}
                             readOnly={readOnly || disabled}
                         />

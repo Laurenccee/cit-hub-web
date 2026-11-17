@@ -1,19 +1,19 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { NoticeDesk } from "@/components/shared/NoticeDesk";
 import { ROUTES } from "@/utils/constants/routes";
 
 export default function NotFound() {
   return (
-    <section className="flex flex-1 flex-col items-center justify-center gap-4 px-4 py-16 text-center">
-      <p className="font-mono text-sm text-muted-foreground">404</p>
-      <h1 className="text-title">Page not found</h1>
-      <p className="max-w-md text-sm text-muted-foreground">
-        The page you&apos;re looking for doesn&apos;t exist or may have been
-        moved.
-      </p>
-      <Button asChild>
-        <Link href={ROUTES.HOME}>Back to home</Link>
-      </Button>
-    </section>
+    <NoticeDesk
+      code="404"
+      title="Dispatch Not Found"
+      description="This page was never printed, or the edition has been withdrawn from the archive."
+      actions={
+        <Button asChild>
+          <Link href={ROUTES.HOME}>Back to the Front Page</Link>
+        </Button>
+      }
+    />
   );
 }

@@ -58,6 +58,8 @@ type PersonnelBase = {
 };
 
 export type CardData = PersonnelBase & {
+    id?: string;
+    employee_id?: string | null;
     profile_picture_url?: string | null;
     office?: string | null;
     rank_id?: string | null;
@@ -69,6 +71,7 @@ export type CardData = PersonnelBase & {
 
 export type PersonnelPreviewData = PersonnelBase & {
     profile_picture_url: string;
+    employee_id?: string | null;
     office: string;
     rank_id: string | null;
     designation_id: string | null;

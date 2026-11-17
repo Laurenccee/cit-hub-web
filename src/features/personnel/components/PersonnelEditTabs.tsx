@@ -5,7 +5,10 @@ import type { Control, FieldValues } from "react-hook-form";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Designation, Rank } from "../types";
 import { PersonnelStepContent } from "./setup-steps/PersonnelStepContent";
-import { PERSONNEL_STEPS, type PersonnelStepId } from "./setup-steps/steps";
+import {
+  PERSONNEL_STEPS,
+  type PersonnelStepId,
+} from "./setup-steps/steps";
 
 interface PersonnelEditTabsProps {
   activeTab: PersonnelStepId;
@@ -25,8 +28,8 @@ interface PersonnelEditTabsProps {
 
 /**
  * The tabbed personnel editor: step tabs, the per-step header, and the form
- * that hosts the shared `PersonnelStepContent`. Used by both the profile edit
- * card and the edit dialog so their structure and copy never drift.
+ * that hosts the shared `PersonnelStepContent`. Used by the profile edit card;
+ * the directory edit dialog stacks the same sections instead.
  */
 export default function PersonnelEditTabs({
   activeTab,
@@ -48,52 +51,66 @@ export default function PersonnelEditTabs({
       onValueChange={onTabChange as (value: string) => void}
       className="w-full"
     >
-      <TabsList className="grid w-full grid-cols-5">
-        {PERSONNEL_STEPS.map((tab) => (
+      <TabsList className="grid w-full grid-cols-5 divide-x-2 divide-foreground border-2 border-foreground bg-card p-0">
+        {PERSONNEL_STEPS.map((tab, index) => (
           <TabsTrigger
             key={tab.id}
             value={tab.id}
-            className="py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+            className="gap-1.5 px-2 py-1 font-teletype text-[10px] font-bold uppercase tracking-widest"
           >
+            <span className="text-[9px] font-normal opacity-60">
+              {String(index + 1).padStart(2, "0")}
+            </span>
             {tab.label}
           </TabsTrigger>
         ))}
       </TabsList>
 
-      {PERSONNEL_STEPS.map((tab) => {
+      {PERSONNEL_STEPS.map((tab, index) => {
         const EyebrowIcon = tab.icon;
         return (
           <TabsContent
             key={tab.id}
             value={tab.id}
-            className="mt-6 focus-visible:border-none focus-visible:ring-0"
+            className="mt-4 focus-visible:border-none focus-visible:ring-0"
           >
-            <div className="mx-auto flex w-full max-w-xl flex-col items-center gap-4 text-center">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
-                <EyebrowIcon className="size-3.5" />
-                {tab.eyebrow}
-              </span>
-              <h2 className="text-section text-foreground">{tab.title}</h2>
-              <p className="text-muted-foreground">{tab.description}</p>
-            </div>
+            <div className="mx-auto w-full max-w-2xl">
+              <div className="flex items-start gap-3 border-b-2 border-foreground pb-3">
+                <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center border-2 border-foreground bg-secondary font-teletype text-[10px] font-bold leading-none text-foreground">
+                  {String(index + 1).padStart(2, "0")}
+                </span>
+                <div className="min-w-0">
+                  <span className="flex items-center gap-1.5 font-teletype text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+                    <EyebrowIcon className="size-3" />
+                    {tab.eyebrow}
+                  </span>
+                  <h2 className="mt-0.5 font-grotesque text-base font-bold uppercase leading-none tracking-wide text-foreground">
+                    {tab.title}
+                  </h2>
+                  <p className="mt-1.5 font-press-serif text-xs italic leading-relaxed text-muted-foreground">
+                    {tab.description}
+                  </p>
+                </div>
+              </div>
 
-            <form
-              id={formId}
-              onSubmit={onSubmit}
-              className="mx-auto mt-6 flex w-full max-w-2xl flex-col gap-8"
-            >
-              <PersonnelStepContent
-                stepId={tab.id}
-                control={control}
-                isPending={isPending}
-                ranks={ranks}
-                designations={designations}
-                profilePreviewUrl={profilePreviewUrl}
-                onProfilePreviewChange={onProfilePreviewChange}
-                pendingBlobRef={pendingBlobRef}
-              />
-              {children}
-            </form>
+              <form
+                id={formId}
+                onSubmit={onSubmit}
+                className="mt-4 flex w-full flex-col gap-4"
+              >
+                <PersonnelStepContent
+                  stepId={tab.id}
+                  control={control}
+                  isPending={isPending}
+                  ranks={ranks}
+                  designations={designations}
+                  profilePreviewUrl={profilePreviewUrl}
+                  onProfilePreviewChange={onProfilePreviewChange}
+                  pendingBlobRef={pendingBlobRef}
+                />
+                {children}
+              </form>
+            </div>
           </TabsContent>
         );
       })}

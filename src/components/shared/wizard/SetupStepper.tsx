@@ -21,8 +21,8 @@ function StepConnector({ isComplete }: { isComplete?: boolean }) {
     <span
       aria-hidden
       className={cn(
-        "absolute top-5 right-[calc(-50%+2.5rem)] left-[calc(50%+2.5rem)] h-px",
-        isComplete ? "bg-primary/40" : "bg-border",
+        "absolute top-5 right-[calc(-50%+2.5rem)] left-[calc(50%+2.5rem)] h-[2px]",
+        isComplete ? "bg-primary" : "bg-foreground/20",
       )}
     />
   );
@@ -33,13 +33,13 @@ function StepBadge({ step, index }: { step: Step; index: number }) {
   return (
     <span
       className={cn(
-        "relative z-10 flex size-10 items-center justify-center rounded-full border text-sm font-semibold transition-colors",
+        "relative z-10 flex size-10 items-center justify-center rounded-none border-2 border-foreground text-xs font-teletype font-bold uppercase tracking-wider transition-colors",
         step.isActive &&
-          "border-primary bg-primary text-primary-foreground ring-4 ring-primary/15",
+          "border-primary bg-primary text-primary-foreground ring-4 ring-primary/20",
         showCheck && "border-primary bg-primary text-primary-foreground",
         !step.isActive &&
           !step.isComplete &&
-          "border-border bg-muted text-muted-foreground",
+          "border-border bg-background text-muted-foreground",
       )}
     >
       {showCheck ? <Check className="size-4" strokeWidth={3} /> : index + 1}
@@ -52,18 +52,20 @@ function StepCaption({ step }: { step: Step }) {
     <span className="flex flex-col gap-1">
       <span
         className={cn(
-          "text-sm font-medium",
+          "text-xs font-teletype font-bold uppercase tracking-wider",
           step.isActive ? "text-primary" : "text-foreground",
         )}
       >
         {step.label}
       </span>
       {step.isActive ? (
-        <span className="text-micro font-semibold tracking-widest text-primary/70 uppercase">
+        <span className="text-micro font-teletype font-bold uppercase tracking-wider text-primary/70">
           Active
         </span>
       ) : (
-        <span className="text-xs text-muted-foreground">{step.sublabel}</span>
+        <span className="text-xs font-teletype text-muted-foreground uppercase tracking-wider">
+          {step.sublabel}
+        </span>
       )}
     </span>
   );
@@ -71,11 +73,11 @@ function StepCaption({ step }: { step: Step }) {
 
 export function SetupStepper({ steps }: SetupStepperProps) {
   return (
-    <ol className="flex w-full items-start gap-4">
+    <ol className="flex w-full items-start gap-6">
       {steps.map((step, index) => (
         <li
           key={step.id}
-          className="relative flex flex-1 flex-col items-center gap-4 text-center"
+          className="relative flex flex-1 flex-col items-center gap-3 text-center"
         >
           {index !== steps.length - 1 && (
             <StepConnector isComplete={step.isComplete} />

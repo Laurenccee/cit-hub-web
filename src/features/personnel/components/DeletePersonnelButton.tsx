@@ -1,10 +1,19 @@
 'use client';
 import { DeleteConfirmDialog } from '@/components/shared/DeleteConfirmDialog';
 import { deletePersonnelAction } from '../action';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 
-export default function DeletePersonnelButton({ id, name }: { id: string; name: string }) {
+interface DeletePersonnelButtonProps {
+    id: string;
+    name: string;
+    /** Custom trigger; defaults to the compact destructive icon button. */
+    trigger?: ReactNode;
+    /** Called after a successful delete so the caller can close its own surface. */
+    onDeleted?: () => void;
+}
+
+export default function DeletePersonnelButton({ id, name, trigger, onDeleted }: DeletePersonnelButtonProps) {
     const [open, setOpen] = useState(false);
     const [isPending, setIsPending] = useState(false);
 
@@ -18,6 +27,7 @@ export default function DeletePersonnelButton({ id, name }: { id: string; name: 
             }
             toast.success(`${name} has been removed.`);
             setOpen(false);
+            onDeleted?.();
         } catch {
             toast.error('An unexpected error occurred');
         } finally {
@@ -39,6 +49,7 @@ export default function DeletePersonnelButton({ id, name }: { id: string; name: 
             confirmLabel="Remove"
             isPending={isPending}
             onConfirm={handleDelete}
+            trigger={trigger}
         />
     );
 }

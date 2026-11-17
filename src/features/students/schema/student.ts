@@ -6,6 +6,18 @@ export const RegisterStudentSchema = z.object({
 
 export const PromoteToPioneerSchema = z.object({
   id: z.string(),
+  position: z.string().check(z.minLength(1, "Pick a seat")),
+  academicYear: z.string().check(z.minLength(4, "Pick an academic year")),
+});
+
+export const AppointTechForgeSchema = z.object({
+  id: z.string(),
+  position: z.string().check(z.minLength(1, "Pick a seat")),
+});
+
+/** Revoking a seat only needs the student whose roster row is closed. */
+export const RevokeSeatSchema = z.object({
+  id: z.string().check(z.minLength(1, "Pick a student")),
 });
 
 // Matches the students_year_level_check / students_section_check DB constraints.
@@ -50,8 +62,16 @@ export const StudentSchema = z.object({
 export const UpdateStudentSchema = z.extend(StudentSchema, {
   id: z.string(),
   rfidUid: z.union([z.optional(z.string().check(z.trim())), z.literal("")]),
+  // Seat placement. Optional because only seat holders see these fields, and
+  // membership itself is granted by the appoint actions, not this form.
+  pioneerSeatId: z.optional(z.string()),
+  pioneerPosition: z.optional(z.string()),
+  pioneerYear: z.optional(z.string()),
+  techForgeSeatId: z.optional(z.string()),
+  techForgePosition: z.optional(z.string()),
 });
 
 export type RegisterStudentData = z.infer<typeof RegisterStudentSchema>;
 export type StudentFormData = z.infer<typeof StudentSchema>;
 export type PromoteToPioneerData = z.infer<typeof PromoteToPioneerSchema>;
+export type AppointTechForgeData = z.infer<typeof AppointTechForgeSchema>;

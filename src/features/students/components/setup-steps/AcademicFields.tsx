@@ -28,29 +28,31 @@ export function AcademicFields({
 }: AcademicFieldsProps) {
   return (
     <div className="flex flex-col gap-4">
-      <ComboboxField
-        name="courseId"
-        label="Course"
-        placeholder="Select course"
-        searchPlaceholder="Search courses..."
-        options={courses}
-        valueKey="id"
-        labelKey="name"
-        control={control}
-        isPending={isPending}
-      />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <ComboboxField
+          name="courseId"
+          label="Course"
+          placeholder="Select course"
+          searchPlaceholder="Search courses..."
+          options={courses}
+          valueKey="id"
+          labelKey="name"
+          control={control}
+          isPending={isPending}
+        />
 
-      <ComboboxField
-        name="majorId"
-        label="Major"
-        placeholder="Select major"
-        searchPlaceholder="Search majors..."
-        options={majors}
-        valueKey="id"
-        labelKey="name"
-        control={control}
-        isPending={isPending}
-      />
+        <ComboboxField
+          name="majorId"
+          label="Major"
+          placeholder="Select major"
+          searchPlaceholder="Search majors..."
+          options={majors}
+          valueKey="id"
+          labelKey="name"
+          control={control}
+          isPending={isPending}
+        />
+      </div>
 
       <AcademicLevelFields control={control} isPending={isPending} />
 

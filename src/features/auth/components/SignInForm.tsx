@@ -35,7 +35,7 @@ export default function SignInForm() {
                     return;
                 }
 
-                toast.success('Welcome, Pioneer!');
+                toast.success('Welcome back.');
                 router.replace('/');
             } catch {
                 toast.error('An unexpected error occurred');

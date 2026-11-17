@@ -11,9 +11,3 @@ export function getNewsCategoryLabel(news: NewsItem): string {
 export function getNewsHref(news: NewsItem): string {
     return `/bulletin/${news.slug}`;
 }
-
-export function getCategoryBadgeColor(news: NewsItem): string {
-    const label = news.content_type?.label?.toLowerCase() ?? '';
-    const isAdvisory = label.includes('advisory') || label.includes('campus');
-    return isAdvisory ? 'bg-orange-500' : 'bg-primary';
-}

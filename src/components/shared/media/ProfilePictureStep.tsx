@@ -4,7 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { Controller, type Control, type FieldValues } from "react-hook-form";
 import { toast } from "sonner";
 import { Camera, Check, TriangleAlert, Upload, Video } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import {
   Dialog,
   DialogContent,
@@ -48,7 +51,9 @@ const TIPS = [
     title: "No Sunglasses",
     description: "Avoid hats, heavily tinted glasses, or extreme filters.",
   },
-];
+] as const;
+
+const PHOTO_FORMATS = "JPG · PNG · WebP";
 
 export function ProfilePictureStep({
   control,
@@ -80,42 +85,35 @@ export function ProfilePictureStep({
         return (
           <div className="flex flex-col items-center gap-8">
             <div className="relative">
-              <div className="rounded-full bg-muted/50 p-2.5">
-                <div className="size-72 sm:size-80">
-                  <ImageDropzone
-                    variant="onboarding"
-                    inputId={inputId}
-                    initialUrl={profilePreviewUrl || field.value}
-                    onFile={handleBlob}
-                  />
-                </div>
+              <div className="relative size-72 sm:size-80 border-2 border-foreground bg-foreground overflow-hidden press-shadow-sm">
+                <ImageDropzone
+                  variant="onboarding"
+                  inputId={inputId}
+                  initialUrl={profilePreviewUrl || field.value}
+                  onFile={handleBlob}
+                />
               </div>
-              <button
+              <Button
                 type="button"
+                size="icon"
                 onClick={openFileDialog}
                 aria-label="Upload photo"
-                className="absolute right-4 bottom-4 flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg ring-4 ring-card transition-transform hover:scale-105"
+                className="absolute right-2 bottom-2"
               >
-                <Camera className="size-5" />
-              </button>
+                <Camera className="size-4" />
+              </Button>
             </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-4 text-xs text-muted-foreground">
-              <span className="rounded-md bg-muted px-2 py-1 font-medium text-foreground">
-                JPG, PNG, or WebP
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <Badge variant="outline" size="lg">
+                {PHOTO_FORMATS}
+              </Badge>
+              <span className="font-teletype text-micro font-bold uppercase tracking-wider text-muted-foreground">
+                Max size: <span className="text-foreground">5 MB</span>
               </span>
-              <span className="flex items-center gap-4">
-                <span>
-                  Max size:{" "}
-                  <span className="font-semibold text-foreground">5 MB</span>
-                </span>
-                <span aria-hidden>•</span>
-                <span>
-                  Recommended:{" "}
-                  <span className="font-semibold text-foreground">
-                    800 × 800 px
-                  </span>
-                </span>
+              <span className="font-teletype text-micro font-bold uppercase tracking-wider text-muted-foreground">
+                Recommended:{" "}
+                <span className="text-foreground">800 × 800 px</span>
               </span>
             </div>
 
@@ -124,7 +122,6 @@ export function ProfilePictureStep({
                 type="button"
                 variant="secondary"
                 onClick={openFileDialog}
-                className="gap-1.5 rounded-full"
               >
                 <Upload className="size-4" />
                 Browse Files
@@ -134,7 +131,6 @@ export function ProfilePictureStep({
                   type="button"
                   variant="secondary"
                   onClick={() => setWebcamOpen(true)}
-                  className="gap-1.5 rounded-full"
                 >
                   <Video className="size-4" />
                   Take with Webcam
@@ -144,24 +140,26 @@ export function ProfilePictureStep({
 
             <div className="grid w-full grid-cols-1 gap-4 sm:grid-cols-3">
               {TIPS.map((tip) => (
-                <div
-                  key={tip.title}
-                  className="flex flex-col gap-4 rounded-2xl border bg-muted/30 p-4 text-left"
-                >
-                  <span className="flex items-center gap-1.5">
-                    <span
-                      className={`flex size-5 items-center justify-center rounded-full ${tip.iconClass}`}
-                    >
-                      <tip.icon className="size-3" strokeWidth={3} />
+                <Card key={tip.title} className="gap-0 py-0 press-shadow">
+                  <CardContent className="flex flex-col gap-2 p-3">
+                    <span className="flex items-center gap-2">
+                      <span
+                        className={cn(
+                          "flex size-5 items-center justify-center border-2 border-foreground",
+                          tip.iconClass,
+                        )}
+                      >
+                        <tip.icon className="size-3" strokeWidth={3} />
+                      </span>
+                      <span className="font-grotesque text-sm font-bold uppercase tracking-wider text-foreground">
+                        {tip.title}
+                      </span>
                     </span>
-                    <span className="text-sm font-semibold text-foreground">
-                      {tip.title}
-                    </span>
-                  </span>
-                  <p className="text-xs leading-relaxed text-muted-foreground">
-                    {tip.description}
-                  </p>
-                </div>
+                    <p className="font-press-serif text-xs italic leading-relaxed text-muted-foreground">
+                      {tip.description}
+                    </p>
+                  </CardContent>
+                </Card>
               ))}
             </div>
 
@@ -284,7 +282,7 @@ function WebcamDialog({
             Center your face in the frame, then capture.
           </DialogDescription>
         </DialogHeader>
-        <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-black">
+        <div className="relative aspect-square w-full overflow-hidden rounded-none border-2 border-foreground bg-foreground">
           {error ? (
             <p className="flex h-full items-center justify-center p-6 text-center text-sm text-primary-foreground">
               {error}

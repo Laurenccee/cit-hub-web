@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { StudentSchema, UpdateStudentSchema } from "../schema/student";
 import { UseStudentFormProps, StudentSubmitPayload, type Student } from "../types";
 import { useProfileSubmit } from "@/hooks/useProfileSubmit";
+import { resolvePioneerSeat, resolveTechForgeSeat } from "../utils/seats";
 
 const EMPTY_DEFAULTS = {
   studentId: "",
@@ -20,6 +21,9 @@ const EMPTY_DEFAULTS = {
 };
 
 function studentToDefaults(student: Student) {
+  const pioneerSeat = resolvePioneerSeat(student);
+  const techForgeSeat = resolveTechForgeSeat(student);
+
   return {
     studentId: student.student_id ?? "",
     firstName: student.first_name,
@@ -31,6 +35,11 @@ function studentToDefaults(student: Student) {
     contactNumber: student.contact_number ?? "",
     rfidUid: student.rfid_uid ?? "",
     profilePictureUrl: student.profile_picture_url ?? "",
+    pioneerSeatId: pioneerSeat?.id ?? "",
+    pioneerPosition: pioneerSeat?.position ?? "",
+    pioneerYear: pioneerSeat?.academicYear ?? "",
+    techForgeSeatId: techForgeSeat?.id ?? "",
+    techForgePosition: techForgeSeat?.position ?? "",
   };
 }
 

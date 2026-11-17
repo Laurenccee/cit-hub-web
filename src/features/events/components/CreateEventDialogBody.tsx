@@ -10,10 +10,27 @@ import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import { Controller } from "react-hook-form";
 import { Loader2, Calendar, MapPin, Image as ImageIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
 import ComboboxField from "@/components/shared/forms/ComboboxField";
 import ImageDropzone from "@/components/shared/media/ImageDropzone";
 import type { EventCategory, EventItem } from "../types";
 import { useEventForm } from "../hooks/useEventForm";
+
+/** The Gazette's field voice: teletype, small caps, tight tracking. */
+const labelClass =
+  "font-teletype text-2xs font-bold uppercase tracking-widest text-muted-foreground";
+
+/** Numbered section heading for the dispatch form. */
+function SectionLegend({ index, title }: { index: string; title: string }) {
+  return (
+    <legend className="flex items-center gap-2 font-teletype text-2xs font-bold uppercase tracking-widest text-foreground">
+      <span className="flex size-5 items-center justify-center border-2 border-foreground bg-secondary font-bold text-primary">
+        {index}
+      </span>
+      {title}
+    </legend>
+  );
+}
 
 interface CreateEventDialogBodyProps {
   categories: EventCategory[];
@@ -50,15 +67,10 @@ export default function CreateEventDialogBody({
     >
       {/* Section: Event Image */}
       <fieldset className="space-y-4">
-        <legend className="flex items-center gap-2 text-sm font-semibold text-foreground uppercase tracking-wide">
-          <span className="h-6 w-6 flex items-center justify-center rounded bg-muted text-muted-foreground">
-            1
-          </span>
-          Event Image
-        </legend>
+        <SectionLegend index="1" title="Event Image" />
 
         <div className="space-y-1.5">
-          <Label className="text-sm font-medium flex items-center gap-1.5">
+          <Label className={cn(labelClass, "flex items-center gap-1.5")}>
             <ImageIcon className="h-3.5 w-3.5 text-muted-foreground" />
             Cover Image
           </Label>
@@ -80,7 +92,7 @@ export default function CreateEventDialogBody({
           control={control}
           render={({ field }) => (
             <div className="space-y-1.5">
-              <Label htmlFor="imageAlt" className="text-sm font-medium">
+              <Label htmlFor="imageAlt" className={labelClass}>
                 Image Alt Text
               </Label>
               <Input
@@ -98,19 +110,14 @@ export default function CreateEventDialogBody({
 
       {/* Section: Basic Information */}
       <fieldset className="space-y-4">
-        <legend className="flex items-center gap-2 text-sm font-semibold text-foreground uppercase tracking-wide">
-          <span className="h-6 w-6 flex items-center justify-center rounded bg-muted text-muted-foreground">
-            2
-          </span>
-          Basic Information
-        </legend>
+        <SectionLegend index="2" title="Basic Information" />
 
         <Controller
           name="title"
           control={control}
           render={({ field }) => (
             <div className="space-y-1.5">
-              <Label htmlFor="title" className="text-sm font-medium">
+              <Label htmlFor="title" className={labelClass}>
                 Event Title *
               </Label>
               <Input
@@ -143,7 +150,7 @@ export default function CreateEventDialogBody({
             control={control}
             render={({ field }) => (
               <div className="space-y-1.5">
-                <Label htmlFor="slug" className="text-sm font-medium">
+                <Label htmlFor="slug" className={labelClass}>
                   Slug
                 </Label>
                 <div className="relative">
@@ -190,7 +197,7 @@ export default function CreateEventDialogBody({
           control={control}
           render={({ field }) => (
             <div className="space-y-1.5">
-              <Label htmlFor="description" className="text-sm font-medium">
+              <Label htmlFor="description" className={labelClass}>
                 Short Description
               </Label>
               <Textarea
@@ -220,12 +227,7 @@ export default function CreateEventDialogBody({
 
       {/* Section: Date & Location */}
       <fieldset className="space-y-4">
-        <legend className="flex items-center gap-2 text-sm font-semibold text-foreground uppercase tracking-wide">
-          <span className="h-6 w-6 flex items-center justify-center rounded bg-muted text-muted-foreground">
-            3
-          </span>
-          Date & Location
-        </legend>
+        <SectionLegend index="3" title="Date & Location" />
 
         <div className="grid gap-3 sm:grid-cols-2">
           <Controller
@@ -235,7 +237,7 @@ export default function CreateEventDialogBody({
               <div className="space-y-1.5">
                 <Label
                   htmlFor="startDate"
-                  className="text-sm font-medium flex items-center gap-1.5"
+                  className={cn(labelClass, "flex items-center gap-1.5")}
                 >
                   <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
                   Start Date & Time *
@@ -268,7 +270,7 @@ export default function CreateEventDialogBody({
               <div className="space-y-1.5">
                 <Label
                   htmlFor="endDate"
-                  className="text-sm font-medium flex items-center gap-1.5"
+                  className={cn(labelClass, "flex items-center gap-1.5")}
                 >
                   <Calendar className="h-3.5 w-3.5 text-muted-foreground" />
                   End Date & Time
@@ -294,7 +296,7 @@ export default function CreateEventDialogBody({
             <div className="space-y-1.5">
               <Label
                 htmlFor="location"
-                className="text-sm font-medium flex items-center gap-1.5"
+                className={cn(labelClass, "flex items-center gap-1.5")}
               >
                 <MapPin className="h-3.5 w-3.5 text-muted-foreground" />
                 Location *
@@ -325,30 +327,25 @@ export default function CreateEventDialogBody({
 
       {/* Section: Visibility Settings */}
       <fieldset className="space-y-4">
-        <legend className="flex items-center gap-2 text-sm font-semibold text-foreground uppercase tracking-wide">
-          <span className="h-6 w-6 flex items-center justify-center rounded bg-muted text-muted-foreground">
-            4
-          </span>
-          Visibility Settings
-        </legend>
+        <SectionLegend index="4" title="Visibility Settings" />
 
-        <div className="rounded-lg bg-muted/40 p-4 space-y-3 border border-border">
+        <div className="space-y-3 border-2 border-foreground/30 bg-secondary/40 p-4">
           <div className="grid gap-3 sm:grid-cols-2">
             <Controller
               name="isPublished"
               control={control}
               render={({ field }) => (
-                <label className="flex items-center gap-3 cursor-pointer p-3 rounded-lg bg-card border border-border hover:border-primary/50 transition-colors">
+                <label className="flex cursor-pointer items-center gap-3 border-2 border-foreground/30 bg-card p-3 transition-colors hover:border-foreground">
                   <Switch
                     id="isPublished"
                     checked={field.value}
                     onCheckedChange={(checked) => field.onChange(checked)}
                   />
                   <div>
-                    <p className="text-sm font-medium text-foreground">
+                    <p className="font-teletype text-2xs font-bold uppercase tracking-widest text-foreground">
                       Publish immediately
                     </p>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="mt-1 font-press-serif text-xs italic leading-snug text-muted-foreground">
                       Event appears on public listings
                     </p>
                   </div>
@@ -360,17 +357,17 @@ export default function CreateEventDialogBody({
               name="isFeatured"
               control={control}
               render={({ field }) => (
-                <label className="flex items-center gap-3 cursor-pointer p-3 rounded-lg bg-card border border-border hover:border-primary/50 transition-colors">
+                <label className="flex cursor-pointer items-center gap-3 border-2 border-foreground/30 bg-card p-3 transition-colors hover:border-foreground">
                   <Switch
                     id="isFeatured"
                     checked={field.value}
                     onCheckedChange={(checked) => field.onChange(checked)}
                   />
                   <div>
-                    <p className="text-sm font-medium text-foreground">
+                    <p className="font-teletype text-2xs font-bold uppercase tracking-widest text-foreground">
                       Feature on hero
                     </p>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="mt-1 font-press-serif text-xs italic leading-snug text-muted-foreground">
                       Show in hero spotlight section
                     </p>
                   </div>
@@ -381,7 +378,7 @@ export default function CreateEventDialogBody({
         </div>
       </fieldset>
 
-      <DialogFooter className="flex gap-3 justify-end border-t pt-4 mt-2">
+      <DialogFooter className="mt-2 justify-end gap-3 border-t-2 border-foreground pt-4">
         <Button
           type="button"
           variant="outline"

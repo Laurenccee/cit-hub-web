@@ -17,11 +17,7 @@ export default async function ProfileEditPage() {
         <PageSection>
             <PageContainer maxWidth="5xl" className="gap-8">
                 <PageHeader
-                    eyebrow={
-                        <span className="text-eyebrow text-primary/80">
-                            Edit Profile
-                        </span>
-                    }
+                    eyebrow="Edit Profile"
                     title="Edit Personnel Profile"
                     description="Update your professional dossier. Changes are saved immediately."
                 />
