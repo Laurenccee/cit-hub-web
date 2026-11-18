@@ -322,27 +322,53 @@ export async function getMajorOptions(): Promise<QueryResult<MajorOption[]>> {
   return { success: true, data: (data ?? []) as MajorOption[] };
 }
 
-/** All faculty (personnel with role_id = 1) for instructor dropdowns. */
+/** All faculty (personnel with role_id = 1) for instructor dropdowns.
+ * Fetches profiles and personnel separately and joins in code because
+ * Supabase can't auto-embed personnel through profiles without a cached FK.
+ */
 export async function getFacultyOptions(): Promise<QueryResult<FacultyOption[]>> {
   const supabase = await createClient();
 
-  const { data, error } = await supabase
+  const { data: profiles, error: profilesError } = await supabase
     .from("profiles")
-    .select("id, personnel ( first_name, last_name, employee_id )")
+    .select("id")
     .eq("role_id", 1)
-    .order("personnel.last_name", { ascending: true });
+    .order("id", { ascending: true });
 
-  if (error) {
-    console.error("Error fetching faculty:", error.message);
+  if (profilesError) {
+    console.error("Error fetching faculty profiles:", profilesError.message);
     return { success: false, data: [] };
+  }
+
+  const profileIds = (profiles ?? []).map((p) => p.id);
+
+  let personnelMap: Record<string, { first_name: string; last_name: string; employee_id: string | null }> =
+    {};
+
+  if (profileIds.length > 0) {
+    const { data: personnel } = await supabase
+      .from("personnel")
+      .select("id, first_name, last_name, employee_id")
+      .in("id", profileIds);
+
+    if (personnel) {
+      personnelMap = Object.fromEntries(
+        personnel.map((p) => [
+          p.id,
+          {
+            first_name: p.first_name,
+            last_name: p.last_name,
+            employee_id: p.employee_id,
+          },
+        ]),
+      );
+    }
   }
 
   return {
     success: true,
-    data: (data ?? []).map((row) => {
-      const p = (row.personnel as unknown) as
-        | { first_name: string; last_name: string; employee_id: string | null }
-        | null;
+    data: (profiles ?? []).map((row) => {
+      const p = personnelMap[row.id];
       return {
         id: row.id,
         first_name: p?.first_name ?? "",

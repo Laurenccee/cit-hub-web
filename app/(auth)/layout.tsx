@@ -1,5 +1,4 @@
 import NavigationBar from "@/components/layouts/NavBar";
-import { DeskDispatchTicker } from "@/components/layouts/DeskDispatchTicker";
 
 export default function AuthLayout({
   children,

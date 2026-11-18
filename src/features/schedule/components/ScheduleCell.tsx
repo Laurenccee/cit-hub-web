@@ -15,11 +15,11 @@ export default function ScheduleCell({
 }: ScheduleCellProps) {
   if (!schedule) {
     return (
-      <td className="p-2 border-r-2 border-foreground bg-pulp text-center align-middle">
+      <div className="p-2 border-r-2 border-foreground bg-pulp text-center align-middle h-full">
         <span className="text-zinc-400 text-[10px] font-mono italic">
           —
         </span>
-      </td>
+      </div>
     );
   }
 
@@ -32,9 +32,9 @@ export default function ScheduleCell({
   const endHour = schedule.end_time.slice(0, 5);
 
   return (
-    <td
+    <div
       className={cn(
-        "p-2 border-r-2 border-foreground bg-card align-top relative border-l-4",
+        "p-2 border-r-2 border-foreground bg-card align-top relative border-l-4 h-full",
         isRequired ? "border-l-crimson" : "border-l-primary",
       )}
     >
@@ -56,6 +56,6 @@ export default function ScheduleCell({
         <span>{schedule.room ?? "—"}</span>
         <span className="font-bold">{startHour}–{endHour}</span>
       </div>
-    </td>
+    </div>
   );
 }
