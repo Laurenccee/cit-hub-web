@@ -4,7 +4,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
 const selectVariants = cva(
-    'rounded-none border-2 border-foreground bg-card font-teletype text-xs text-foreground outline-none transition-colors focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25 disabled:cursor-not-allowed disabled:bg-secondary disabled:opacity-60',
+    'w-full min-w-0 rounded-none border-2 border-foreground bg-card font-teletype text-xs text-foreground outline-none transition-colors focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25 disabled:cursor-not-allowed disabled:bg-secondary disabled:opacity-60',
     {
         variants: {
             size: {

@@ -1,1202 +1,1077 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import {
+  CalendarDays,
+  GraduationCap,
+  Printer,
+  RefreshCw,
+  Users,
+} from "lucide-react";
+
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Select } from "@/components/ui/select";
+import { CardEmptyState } from "@/components/shared/CardEmptyState";
 import { cn } from "@/lib/utils";
-import type { ClassSchedule, Subject } from "@/features/schedule/types";
-import type { StudentUserInfo } from "./page";
+import type {
+  ClassSchedule,
+  ClassSection,
+  CourseOption,
+  FacultyOption,
+  MajorOption,
+  StudentOption,
+  StudentSubjectEnrollment,
+  Subject,
+} from "@/features/schedule/types";
+import {
+  deleteClassSectionAction,
+  deleteSubjectAssignmentAction,
+} from "@/features/schedule/action";
+import ScheduleRegister from "@/features/schedule/components/ScheduleRegister";
+import SubjectDialog from "@/features/schedule/components/SubjectDialog";
+import ClassSectionDialog from "@/features/schedule/components/ClassSectionDialog";
+import SubjectAssignmentDialog from "@/features/schedule/components/SubjectAssignmentDialog";
+import StudentEnrollmentDialog from "@/features/schedule/components/StudentEnrollmentDialog";
+import EnrollmentRosterDialog from "@/features/schedule/components/EnrollmentRosterDialog";
+import RegistrarDeskCard from "@/features/schedule/components/RegistrarDeskCard";
+import type { ScheduleUserInfo } from "./page";
 
-const ALL_DAYS = [
-  { value: "MON", label: "MONDAY", short: "MON" },
-  { value: "TUE", label: "TUESDAY", short: "TUE" },
-  { value: "WED", label: "WEDNESDAY", short: "WED" },
-  { value: "THU", label: "THURSDAY", short: "THU" },
-  { value: "FRI", label: "FRIDAY", short: "FRI" },
-] as const;
+type ViewFilter = "class" | "my" | "faculty" | "master";
+type DayFilter = "ALL" | "MON" | "TUE" | "WED" | "THU" | "FRI";
 
-type DayFilter = "ALL" | "MON" | "TUE" | "WED" | "THU" | "FRI" | "SAT";
+const DAY_FILTERS: Array<{ value: DayFilter; label: string }> = [
+  { value: "ALL", label: "WEEK" },
+  { value: "MON", label: "MON" },
+  { value: "TUE", label: "TUE" },
+  { value: "WED", label: "WED" },
+  { value: "THU", label: "THU" },
+  { value: "FRI", label: "FRI" },
+];
+
+const ROLE_LABEL: Record<ScheduleUserInfo["role"], string> = {
+  student: "Matriculant Dossier",
+  faculty: "Faculty Dossier",
+  admin: "Registrar Directorate",
+  guest: "Public Reading Room",
+};
+
+function formatSection(section: ClassSection): string {
+  const course = section.courses?.code ?? "CLASS";
+  const major = section.majors?.code ? ` ${section.majors.code}` : "";
+  return `${course}${major} — ${section.year_level} Sec ${section.section}`;
+}
 
 interface ScheduleClientProps {
-  scheduleMap: Record<string, ClassSchedule | null>;
+  userInfo: ScheduleUserInfo;
+  isAdmin: boolean;
+  academicYear: string;
   timeSlots: string[];
   subjects: Subject[];
-  userInfo: StudentUserInfo;
-  academicYear: string;
-  hasDbSchedules: boolean;
+  courses: CourseOption[];
+  majors: MajorOption[];
+  faculty: FacultyOption[];
+  students: StudentOption[];
+  classSections: ClassSection[];
+  allSchedules: ClassSchedule[];
+  personalSchedules: ClassSchedule[];
+  enrollments: StudentSubjectEnrollment[];
+  defaultSectionId: string | null;
 }
 
 export default function ScheduleClient({
-  scheduleMap,
-  subjects,
   userInfo,
+  isAdmin,
   academicYear,
-  hasDbSchedules,
+  timeSlots,
+  subjects,
+  courses,
+  majors,
+  faculty,
+  students,
+  classSections,
+  allSchedules,
+  personalSchedules,
+  enrollments,
+  defaultSectionId,
 }: ScheduleClientProps) {
-  const [selectedDay, setSelectedDay] = useState<DayFilter>("ALL");
-  const [activeSheet, setActiveSheet] = useState<number>(1);
-  const [attendanceCount, setAttendanceCount] = useState<number>(128);
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
 
-  const displayedDays =
-    selectedDay === "ALL" || selectedDay === "SAT"
-      ? ALL_DAYS
-      : ALL_DAYS.filter((d) => d.value === selectedDay);
+  const canUsePersonal =
+    userInfo.role === "student" || userInfo.role === "faculty";
+  const canUseMaster = isAdmin || userInfo.role === "guest";
+
+  const [viewFilter, setViewFilter] = useState<ViewFilter>(() =>
+    canUsePersonal ? "my" : "class",
+  );
+  const [selectedDay, setSelectedDay] = useState<DayFilter>("ALL");
+  const [selectedSectionId, setSelectedSectionId] = useState(
+    defaultSectionId ?? classSections[0]?.id ?? "",
+  );
+  const [selectedFacultyId, setSelectedFacultyId] = useState(
+    faculty[0]?.id ?? "",
+  );
+
+  const [subjectDialogOpen, setSubjectDialogOpen] = useState(false);
+  const [editingSubject, setEditingSubject] = useState<Subject | null>(null);
+  const [sectionDialogOpen, setSectionDialogOpen] = useState(false);
+  const [editingSection, setEditingSection] = useState<ClassSection | null>(
+    null,
+  );
+  const [assignmentDialogOpen, setAssignmentDialogOpen] = useState(false);
+  const [editingAssignment, setEditingAssignment] =
+    useState<ClassSchedule | null>(null);
+  const [enrollmentDialogOpen, setEnrollmentDialogOpen] = useState(false);
+  const [editingEnrollment, setEditingEnrollment] =
+    useState<StudentSubjectEnrollment | null>(null);
+  const [rosterDialogOpen, setRosterDialogOpen] = useState(false);
+
+  const activeSection =
+    classSections.find((section) => section.id === selectedSectionId) ?? null;
+
+  const displayedSchedules = useMemo<ClassSchedule[]>(() => {
+    if (viewFilter === "my") return personalSchedules;
+    if (viewFilter === "master") return allSchedules;
+    if (viewFilter === "faculty") {
+      if (!selectedFacultyId) return allSchedules;
+      return allSchedules.filter(
+        (row) => row.teacher_id === selectedFacultyId,
+      );
+    }
+    if (!selectedSectionId) return [];
+    return allSchedules.filter(
+      (row) => row.class_section_id === selectedSectionId,
+    );
+  }, [
+    viewFilter,
+    personalSchedules,
+    allSchedules,
+    selectedFacultyId,
+    selectedSectionId,
+  ]);
+
+  const registerSchedules = useMemo(
+    () =>
+      selectedDay === "ALL"
+        ? displayedSchedules
+        : displayedSchedules.filter((row) => row.day_of_week === selectedDay),
+    [displayedSchedules, selectedDay],
+  );
+
+  const subjectRows = useMemo(() => {
+    const map = new Map<
+      string,
+      { subject: Subject | null; slots: ClassSchedule[] }
+    >();
+
+    for (const row of displayedSchedules) {
+      const entry = map.get(row.subject_id) ?? {
+        subject: row.subjects ?? null,
+        slots: [],
+      };
+      entry.slots.push(row);
+      map.set(row.subject_id, entry);
+    }
+
+    return [...map.values()].sort((a, b) =>
+      (a.subject?.code ?? "").localeCompare(b.subject?.code ?? ""),
+    );
+  }, [displayedSchedules]);
+
+  const roster = useMemo(() => {
+    if (!isAdmin || viewFilter !== "class" || !activeSection) return [];
+    return students.filter(
+      (student) =>
+        (student.course_id ?? null) === (activeSection.course_id ?? null) &&
+        (student.major_id ?? null) === (activeSection.major_id ?? null) &&
+        student.year_level === activeSection.year_level &&
+        student.section === activeSection.section,
+    );
+  }, [isAdmin, viewFilter, activeSection, students]);
+
+  const totalStudents = useMemo(
+    () =>
+      classSections.reduce(
+        (sum, section) => sum + (section.student_count ?? 0),
+        0,
+      ),
+    [classSections],
+  );
+
+  const facultyClasses = useMemo(() => {
+    const isFacultyView =
+      viewFilter === "faculty" ||
+      (viewFilter === "my" && userInfo.role === "faculty");
+    if (!isFacultyView) return [];
+    const bySection = new Map<string, ClassSchedule>();
+    for (const row of displayedSchedules) {
+      if (!bySection.has(row.class_section_id)) {
+        bySection.set(row.class_section_id, row);
+      }
+    }
+    return [...bySection.values()];
+  }, [viewFilter, displayedSchedules, userInfo.role]);
+
+  const handleRefresh = () => {
+    startTransition(() => router.refresh());
+  };
 
   const handlePrint = () => {
-    if (typeof window !== "undefined") {
-      window.print();
+    if (typeof window !== "undefined") window.print();
+  };
+
+  const handleDeleteAssignment = async (row: ClassSchedule) => {
+    const label = `${row.subjects?.code ?? "this subject"} · ${row.day_of_week} ${row.start_time.slice(0, 5)}`;
+    if (!confirm(`Remove the ${label} slot?`)) return;
+
+    const result = await deleteSubjectAssignmentAction(row.id);
+    if (!result.success) {
+      toast.error("Could not remove the slot", { description: result.message });
+      return;
     }
+    toast.success("Schedule slot removed");
+    handleRefresh();
   };
 
-  const handleAttendanceStamp = () => {
-    setAttendanceCount((prev) => prev + 1);
-    toast.success("Hollerith Card Stamped Successfully", {
-      description: `Gate 3 Terminal recorded clock-in. Quorum updated to ${attendanceCount + 1} / 140 HRS.`,
-    });
+  const handleDeleteSection = async (section: ClassSection) => {
+    if (
+      !confirm(
+        `Delete ${formatSection(section)}? Its subject assignments will be removed too.`,
+      )
+    ) {
+      return;
+    }
+
+    const result = await deleteClassSectionAction(section.id);
+    if (!result.success) {
+      toast.error("Could not delete the class section", {
+        description: result.message,
+      });
+      return;
+    }
+    toast.success("Class section deleted");
+    handleRefresh();
   };
 
-  const handleDownloadSyllabus = () => {
-    toast.success("Curriculum Dispatch Transmitted", {
-      description: "Syllabi for Michaelmas Term 1964 archived for printing.",
-    });
+  const openCreateSubject = () => {
+    setEditingSubject(null);
+    setSubjectDialogOpen(true);
   };
+
+  const openCreateSection = () => {
+    setEditingSection(null);
+    setSectionDialogOpen(true);
+  };
+
+  const openCreateAssignment = () => {
+    setEditingAssignment(null);
+    setAssignmentDialogOpen(true);
+  };
+
+  const openCreateEnrollment = () => {
+    setEditingEnrollment(null);
+    setEnrollmentDialogOpen(true);
+  };
+
+  const viewLabel =
+    viewFilter === "class"
+      ? activeSection
+        ? formatSection(activeSection)
+        : "No class section selected"
+      : viewFilter === "my"
+        ? "Personal timetable"
+        : viewFilter === "faculty"
+          ? "Instructional faculty load"
+          : "Master class register";
+
+  const sectionOptions = classSections.map((section) => ({
+    id: section.id,
+    label: formatSection(section),
+    course_id: section.course_id,
+    major_id: section.major_id,
+    year_level: section.year_level,
+    section: section.section,
+    academic_year: section.academic_year,
+  }));
 
   return (
     <div className="space-y-8 font-press-serif">
-      {/* ── MATRICULANT ENROLLMENT DOSSIER & CONTROLS STRIP ───────────────── */}
-      <section
-        className="border-2 border-foreground bg-card p-4 sm:p-6 press-shadow-heavy"
-        data-purpose="matriculant-summary-panel"
-      >
-        <div className="flex flex-col lg:flex-row justify-between gap-6">
-          {/* Left: Student Particulars Dossier */}
-          <div className="flex-1 space-y-2 border-b lg:border-b-0 lg:border-r border-foreground/30 lg:pr-6 pb-4 lg:pb-0">
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <span className="bg-primary text-primary-foreground text-xs font-teletype font-bold px-2 py-0.5 uppercase tracking-wider">
-                {userInfo.role === "faculty"
-                  ? "Faculty Professorial Dossier"
-                  : userInfo.role === "admin"
-                    ? "Registrar Curricular Overview"
-                    : "Matriculant Enrollment Dossier"}
+      {/* ── DOSSIER + CONTROLS ─────────────────────────────────────────── */}
+      <section className="border-2 border-foreground bg-card p-4 press-shadow-heavy sm:p-6">
+        <div className="flex flex-col gap-6 lg:flex-row lg:justify-between">
+          <div className="flex-1 space-y-2 border-b border-foreground/30 pb-4 lg:border-r lg:border-b-0 lg:pr-6 lg:pb-0">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="bg-primary px-2 py-0.5 font-teletype text-xs font-bold tracking-wider text-primary-foreground uppercase">
+                {ROLE_LABEL[userInfo.role]}
               </span>
-              <span className="text-xs font-teletype font-bold text-foreground">
-                Hollerith Card Status:{" "}
-                <span className="text-emerald-700 dark:text-emerald-400 font-black">
-                  ● Validated / Audited
-                </span>
+              <span className="font-teletype text-[10px] font-bold text-muted-foreground uppercase">
+                Term record · AY {academicYear}
               </span>
             </div>
 
-            <div className="flex flex-wrap items-baseline gap-x-3 pt-1">
-              <h2 className="text-2xl sm:text-3xl font-grotesque font-bold text-foreground tracking-tight uppercase">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 pt-1">
+              <h2 className="font-grotesque text-2xl font-bold tracking-tight text-foreground uppercase sm:text-3xl">
                 {userInfo.name}
               </h2>
-              <div className="border-2 border-foreground px-2 py-0.5 bg-secondary font-teletype font-bold text-xs tracking-wider text-primary">
-                {userInfo.studentId}
-              </div>
+              <span className="border-2 border-foreground bg-secondary px-2 py-0.5 font-teletype text-xs font-bold tracking-wider text-primary">
+                {userInfo.identifier}
+              </span>
             </div>
 
-            <p className="font-press-serif italic text-xs sm:text-sm text-muted-foreground leading-snug">
-              Candidate for {userInfo.course}
-              {userInfo.major ? ` (Major in ${userInfo.major})` : ""}. Under direct
-              jurisdiction of the Academic Presidium.
+            <p className="font-press-serif text-xs italic text-muted-foreground sm:text-sm">
+              {userInfo.subtitle}
             </p>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 text-xs font-teletype uppercase border-t border-dashed border-foreground/30">
+            {userInfo.detail ? (
+              <p className="font-teletype text-[10px] text-muted-foreground uppercase">
+                {userInfo.detail}
+              </p>
+            ) : null}
+
+            <div className="grid grid-cols-2 gap-3 border-t border-dashed border-foreground/30 pt-2 sm:grid-cols-4">
               <div>
-                <span className="text-muted-foreground block text-[10px]">Class Standing</span>
-                <strong className="text-foreground">{userInfo.standing}</strong>
+                <span className="block font-teletype text-[10px] text-muted-foreground uppercase">
+                  Standing
+                </span>
+                <strong className="font-teletype text-xs text-foreground uppercase">
+                  {ROLE_LABEL[userInfo.role]}
+                </strong>
               </div>
               <div>
-                <span className="text-muted-foreground block text-[10px]">Hollerith Punch UID</span>
-                <strong className="text-foreground">UID: {userInfo.rfidUid ?? "17884224"}</strong>
+                <span className="block font-teletype text-[10px] text-muted-foreground uppercase">
+                  Class Sections
+                </span>
+                <strong className="font-teletype text-xs text-foreground">
+                  {classSections.length}
+                </strong>
               </div>
               <div>
-                <span className="text-muted-foreground block text-[10px]">Academic Advisor</span>
-                <strong className="text-foreground">{userInfo.advisor}</strong>
+                <span className="block font-teletype text-[10px] text-muted-foreground uppercase">
+                  Scheduled Slots
+                </span>
+                <strong className="font-teletype text-xs text-foreground">
+                  {displayedSchedules.length}
+                </strong>
               </div>
               <div>
-                <span className="text-muted-foreground block text-[10px]">Registered Load</span>
-                <strong className="text-primary font-bold">{userInfo.registeredLoad}</strong>
+                <span className="block font-teletype text-[10px] text-muted-foreground uppercase">
+                  Exceptions
+                </span>
+                <strong className="font-teletype text-xs font-bold text-primary">
+                  {enrollments.length}
+                </strong>
               </div>
             </div>
           </div>
 
-          {/* Right: Dispatch Controls & Printing Actions */}
-          <div className="lg:w-80 flex flex-col justify-between space-y-3 font-teletype text-xs">
+          <div className="flex w-full flex-col justify-between gap-3 font-teletype text-xs lg:w-80">
             <div>
-              <div className="text-[10px] uppercase font-bold text-muted-foreground mb-1 flex items-center justify-between">
-                <span>Term Selection</span>
+              <div className="mb-1 flex items-center justify-between font-teletype text-[10px] font-bold text-muted-foreground uppercase">
+                <span>Academic Term</span>
                 <span className="text-primary">Official Record</span>
               </div>
-              <div className="border-2 border-foreground bg-secondary/50 p-2 text-center font-bold text-foreground press-shadow-sm">
-                AY {academicYear} Michaelmas Term (Oct–Jan)
+              <div className="border-2 border-foreground bg-secondary/50 p-2 text-center font-teletype font-bold text-foreground press-shadow-sm">
+                AY {academicYear}
               </div>
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <Button
                 variant="default"
-                size="default"
-                className="w-full font-teletype font-bold uppercase tracking-wider text-xs flex items-center justify-center gap-2 press-shadow-sm"
+                size="sm"
                 onClick={handlePrint}
+                className="w-full font-teletype text-xs font-bold uppercase press-shadow-sm"
               >
-                <span>⎙ Print Official Hollerith Schedule</span>
+                <Printer className="h-3.5 w-3.5" />
+                Print Timetable
               </Button>
-
-              <div className="grid grid-cols-2 gap-2 text-2xs font-bold font-teletype">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="uppercase text-2xs"
-                  onClick={handleDownloadSyllabus}
-                >
-                  Examine Syllabi
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="uppercase text-2xs text-primary"
-                  onClick={() => toast.info("Curriculum term locked by registrar seal.")}
-                >
-                  Change Term
-                </Button>
-              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleRefresh}
+                disabled={isPending}
+                className="w-full font-teletype text-xs font-bold uppercase"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                {isPending ? "Refreshing…" : "Refresh Register"}
+              </Button>
             </div>
-          </div>
-        </div>
-
-        {/* Quick Day Jump Bar */}
-        <div className="mt-4 pt-3 border-t-2 border-foreground flex flex-wrap items-center justify-between gap-2 text-xs font-teletype">
-          <div className="flex items-center space-x-1 sm:space-x-2 flex-wrap gap-y-1">
-            <span className="font-bold text-muted-foreground mr-1 text-2xs uppercase">
-              DAY FILTER:
-            </span>
-            {(
-              [
-                { value: "ALL", label: "ALL DAYS (MON–FRI)" },
-                { value: "MON", label: "MON" },
-                { value: "TUE", label: "TUE" },
-                { value: "WED", label: "WED" },
-                { value: "THU", label: "THU" },
-                { value: "FRI", label: "FRI" },
-              ] as const
-            ).map((day) => {
-              const isSelected = selectedDay === day.value;
-              return (
-                <Button
-                  key={day.value}
-                  variant={isSelected ? "default" : "outline"}
-                  size="xs"
-                  className="font-teletype"
-                  onClick={() => setSelectedDay(day.value)}
-                >
-                  {day.label}
-                </Button>
-              );
-            })}
-            <Button
-              variant={selectedDay === "SAT" ? "default" : "outline"}
-              size="xs"
-              className={cn(
-                "italic font-teletype",
-                selectedDay !== "SAT" && "text-muted-foreground border-foreground/50",
-              )}
-              onClick={() => setSelectedDay(selectedDay === "SAT" ? "ALL" : "SAT")}
-            >
-              Sat Colloquia
-            </Button>
-          </div>
-          <div className="text-2xs text-muted-foreground font-teletype">
-            TIME BASE: <strong className="text-foreground">8:00 AM – 17:00 HRS (Eastern Meridian)</strong>
           </div>
         </div>
       </section>
 
-      {/* ── TIMETABLE MATRIX SECTION ───────────────────────────────────────── */}
-      <section
-        className="border-4 border-foreground bg-card press-shadow-heavy overflow-hidden"
-        data-purpose="weekly-curriculum-matrix"
-      >
-        {/* Section Header */}
-        <div className="bg-foreground text-background px-4 py-2.5 flex flex-wrap items-center justify-between border-b-2 border-foreground">
-          <div className="flex items-center space-x-3">
-            <span className="text-primary font-grotesque text-lg sm:text-xl font-bold tracking-wider uppercase">
-              Table I.
+      {/* ── VIEW SWITCHER + FILTERS ────────────────────────────────────── */}
+      <section className="space-y-4 border-2 border-foreground bg-secondary/30 p-4 press-shadow sm:p-5">
+        <div className="flex flex-col justify-between gap-3 border-b-2 border-foreground/30 pb-3 md:flex-row md:items-center">
+          <div>
+            <span className="bg-foreground px-2 py-0.5 font-teletype text-[10px] font-bold tracking-wider text-background uppercase">
+              Timetable Desk
             </span>
-            <span className="font-grotesque text-base sm:text-lg tracking-wider uppercase">
-              Synoptic Weekly Lecture &amp; Practicum Master Schedule
-            </span>
-          </div>
-          <span className="font-teletype text-xs text-background/70">
-            Campus Clock Code: 64-MK-12
-          </span>
-        </div>
-
-        {/* Schedule Table with 1964 Broadsheet Aesthetic */}
-        <div className="overflow-x-auto">
-          <table
-            className="w-full border-collapse text-left font-press-serif"
-            id="academic-timetable-grid"
-          >
-            <thead>
-              <tr className="bg-secondary text-foreground border-b-4 border-foreground font-grotesque tracking-wider text-xs sm:text-sm uppercase text-center font-bold">
-                <th
-                  className="py-2.5 px-3 border-r-2 border-foreground w-28 shrink-0"
-                  scope="col"
-                >
-                  Hours / Slug
-                </th>
-                {displayedDays.map((day) => (
-                  <th
-                    key={day.value}
-                    className="py-2.5 px-3 border-r-2 last:border-r-0 border-foreground w-[18%]"
-                    scope="col"
-                  >
-                    {day.label}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y-2 divide-foreground text-xs">
-              {/* Row 1: 08:00 - 09:00 */}
-              <tr className="border-b border-foreground">
-                <td className="p-2 border-r-2 border-foreground font-teletype font-bold text-center bg-secondary/80 text-foreground">
-                  08:00 – 09:00
-                  <span className="block text-[10px] text-muted-foreground font-normal">
-                    PERIOD I
-                  </span>
-                </td>
-
-                {/* Mon */}
-                {isDayVisible(selectedDay, "MON") && (
-                  <ScheduleCellBlock
-                    code="AT-101"
-                    flag="CORE"
-                    badge="REQUIRED"
-                    title="Thermodynamics & Machine Tooling"
-                    instructor="Prof. H. Vance"
-                    room="Vulcan Foundry Rm 102"
-                    hours="08:00–09:30"
-                    dbSchedule={scheduleMap["MON|08:00"]}
-                    hasDb={hasDbSchedules}
-                  />
-                )}
-
-                {/* Tue */}
-                {isDayVisible(selectedDay, "TUE") && (
-                  <EmptyBenchCell
-                    label="— Open Machine Bench —"
-                    dbSchedule={scheduleMap["TUE|08:00"]}
-                    hasDb={hasDbSchedules}
-                  />
-                )}
-
-                {/* Wed */}
-                {isDayVisible(selectedDay, "WED") && (
-                  <ScheduleCellBlock
-                    code="AT-101"
-                    flag="CORE"
-                    badge="REQUIRED"
-                    title="Thermodynamics & Machine Tooling"
-                    instructor="Prof. H. Vance"
-                    room="Vulcan Foundry Rm 102"
-                    hours="08:00–09:30"
-                    dbSchedule={scheduleMap["WED|08:00"]}
-                    hasDb={hasDbSchedules}
-                  />
-                )}
-
-                {/* Thu */}
-                {isDayVisible(selectedDay, "THU") && (
-                  <EmptyBenchCell
-                    label="— Open Machine Bench —"
-                    dbSchedule={scheduleMap["THU|08:00"]}
-                    hasDb={hasDbSchedules}
-                  />
-                )}
-
-                {/* Fri */}
-                {isDayVisible(selectedDay, "FRI") && (
-                  <ScheduleCellBlock
-                    code="AT-101"
-                    flag="CORE"
-                    badge="REQUIRED"
-                    title="Thermodynamics & Machine Tooling"
-                    instructor="Prof. H. Vance"
-                    room="Vulcan Foundry Rm 102"
-                    hours="08:00–09:30"
-                    dbSchedule={scheduleMap["FRI|08:00"]}
-                    hasDb={hasDbSchedules}
-                  />
-                )}
-              </tr>
-
-              {/* Row 2: 09:00 - 10:00 */}
-              <tr className="border-b border-foreground">
-                <td className="p-2 border-r-2 border-foreground font-teletype font-bold text-center bg-secondary/80 text-foreground">
-                  09:00 – 10:00
-                  <span className="block text-[10px] text-muted-foreground font-normal">
-                    PERIOD II
-                  </span>
-                </td>
-
-                {/* Mon */}
-                {isDayVisible(selectedDay, "MON") && (
-                  <EmptyBenchCell
-                    label="— Recitation & Calculus Prep —"
-                    dbSchedule={scheduleMap["MON|09:00"]}
-                    hasDb={hasDbSchedules}
-                  />
-                )}
-
-                {/* Tue */}
-                {isDayVisible(selectedDay, "TUE") && (
-                  <ScheduleCellBlock
-                    code="MATH-104"
-                    badge="SENATE APPROVED"
-                    title="Calculus & Slide Rule Comp."
-                    instructor="Dr. Arthur J. Pendleton"
-                    room="Turing Hall Lab 201"
-                    hours="09:00–10:30"
-                    border="border-l-foreground"
-                    dbSchedule={scheduleMap["TUE|09:00"]}
-                    hasDb={hasDbSchedules}
-                  />
-                )}
-
-                {/* Wed */}
-                {isDayVisible(selectedDay, "WED") && (
-                  <EmptyBenchCell
-                    label="— Recitation & Calculus Prep —"
-                    dbSchedule={scheduleMap["WED|09:00"]}
-                    hasDb={hasDbSchedules}
-                  />
-                )}
-
-                {/* Thu */}
-                {isDayVisible(selectedDay, "THU") && (
-                  <ScheduleCellBlock
-                    code="MATH-104"
-                    badge="SENATE APPROVED"
-                    title="Calculus & Slide Rule Comp."
-                    instructor="Dr. Arthur J. Pendleton"
-                    room="Turing Hall Lab 201"
-                    hours="09:00–10:30"
-                    border="border-l-foreground"
-                    dbSchedule={scheduleMap["THU|09:00"]}
-                    hasDb={hasDbSchedules}
-                  />
-                )}
-
-                {/* Fri */}
-                {isDayVisible(selectedDay, "FRI") && (
-                  <EmptyBenchCell
-                    label="— Independent Problem Sets —"
-                    dbSchedule={scheduleMap["FRI|09:00"]}
-                    hasDb={hasDbSchedules}
-                  />
-                )}
-              </tr>
-
-              {/* Row 3: 10:00 - 11:00 */}
-              <tr className="border-b border-foreground">
-                <td className="p-2 border-r-2 border-foreground font-teletype font-bold text-center bg-secondary/80 text-foreground">
-                  10:00 – 11:00
-                  <span className="block text-[10px] text-muted-foreground font-normal">
-                    PERIOD III
-                  </span>
-                </td>
-
-                {/* Mon */}
-                {isDayVisible(selectedDay, "MON") && (
-                  <ScheduleCellBlock
-                    code="ELX-110"
-                    badge="LEC + DEMO"
-                    title="Vacuum Tube Circuitry & Power"
-                    instructor="Dr. Alistair Keith"
-                    room="Ampere Memorial Annex"
-                    hours="10:00–11:30"
-                    border="border-l-foreground"
-                    dbSchedule={scheduleMap["MON|10:00"]}
-                    hasDb={hasDbSchedules}
-                  />
-                )}
-
-                {/* Tue */}
-                {isDayVisible(selectedDay, "TUE") && (
-                  <ScheduleCellBlock
-                    code="ARDT-102"
-                    badge="DRAFTING"
-                    title="Engineering Linework & Projection"
-                    instructor="Arch. R. Tejada"
-                    room="Keithston Suite 4B"
-                    hours="10:30–12:00"
-                    border="border-l-foreground"
-                    dbSchedule={scheduleMap["TUE|10:00"]}
-                    hasDb={hasDbSchedules}
-                  />
-                )}
-
-                {/* Wed */}
-                {isDayVisible(selectedDay, "WED") && (
-                  <ScheduleCellBlock
-                    code="ELX-110"
-                    badge="LEC + DEMO"
-                    title="Vacuum Tube Circuitry & Power"
-                    instructor="Dr. Alistair Keith"
-                    room="Ampere Memorial Annex"
-                    hours="10:00–11:30"
-                    border="border-l-foreground"
-                    dbSchedule={scheduleMap["WED|10:00"]}
-                    hasDb={hasDbSchedules}
-                  />
-                )}
-
-                {/* Thu */}
-                {isDayVisible(selectedDay, "THU") && (
-                  <ScheduleCellBlock
-                    code="ARDT-102"
-                    badge="DRAFTING"
-                    title="Engineering Linework & Projection"
-                    instructor="Arch. R. Tejada"
-                    room="Keithston Suite 4B"
-                    hours="10:30–12:00"
-                    border="border-l-foreground"
-                    dbSchedule={scheduleMap["THU|10:00"]}
-                    hasDb={hasDbSchedules}
-                  />
-                )}
-
-                {/* Fri */}
-                {isDayVisible(selectedDay, "FRI") && (
-                  <EmptyBenchCell
-                    label="— Old Quad Library Reading —"
-                    dbSchedule={scheduleMap["FRI|10:00"]}
-                    hasDb={hasDbSchedules}
-                  />
-                )}
-              </tr>
-
-              {/* Row 4: 11:00 - 12:00 */}
-              <tr className="border-b border-foreground">
-                <td className="p-2 border-r-2 border-foreground font-teletype font-bold text-center bg-secondary/80 text-foreground">
-                  11:00 – 12:00
-                  <span className="block text-[10px] text-muted-foreground font-normal">
-                    PERIOD IV
-                  </span>
-                </td>
-
-                {isDayVisible(selectedDay, "MON") && (
-                  <EmptyBenchCell
-                    label="— Electronics Bench Cleanup —"
-                    dbSchedule={scheduleMap["MON|11:00"]}
-                    hasDb={hasDbSchedules}
-                  />
-                )}
-                {isDayVisible(selectedDay, "TUE") && (
-                  <EmptyBenchCell
-                    label="— Drawing Board Drafting Hour —"
-                    dbSchedule={scheduleMap["TUE|11:00"]}
-                    hasDb={hasDbSchedules}
-                  />
-                )}
-                {isDayVisible(selectedDay, "WED") && (
-                  <EmptyBenchCell
-                    label="— Electronics Bench Cleanup —"
-                    dbSchedule={scheduleMap["WED|11:00"]}
-                    hasDb={hasDbSchedules}
-                  />
-                )}
-                {isDayVisible(selectedDay, "THU") && (
-                  <EmptyBenchCell
-                    label="— Drawing Board Drafting Hour —"
-                    dbSchedule={scheduleMap["THU|11:00"]}
-                    hasDb={hasDbSchedules}
-                  />
-                )}
-                {isDayVisible(selectedDay, "FRI") && (
-                  <EmptyBenchCell
-                    label="Tool Calibration Drill"
-                    dbSchedule={scheduleMap["FRI|11:00"]}
-                    hasDb={hasDbSchedules}
-                  />
-                )}
-              </tr>
-
-              {/* Row 5: 12:00 - 13:00 MIDDAY SENATE RECESS BANNER */}
-              <tr className="bg-foreground text-background border-y-2 border-foreground">
-                <td className="p-2 border-r-2 border-background/25 font-teletype font-bold text-center bg-foreground text-primary-foreground">
-                  12:00 – 13:00
-                  <span className="block text-[9px] text-background/70 font-normal">
-                    NOON RECESS
-                  </span>
-                </td>
-                <td
-                  colSpan={displayedDays.length}
-                  className="py-3 px-4 text-center font-grotesque tracking-widest text-xs sm:text-sm uppercase text-background font-bold"
-                >
-                  ✦ MIDDAY SENATE RECESS &amp; CENTRAL COMMONS DINING • TELETYPE SILENCE RATIFIED ✦
-                </td>
-              </tr>
-
-              {/* Row 6: 13:00 - 14:00 */}
-              <tr className="border-b border-foreground">
-                <td className="p-2 border-r-2 border-foreground font-teletype font-bold text-center bg-secondary/80 text-foreground">
-                  13:00 – 14:00
-                  <span className="block text-[10px] text-muted-foreground font-normal">
-                    PERIOD V
-                  </span>
-                </td>
-
-                {/* Mon */}
-                {isDayVisible(selectedDay, "MON") && (
-                  <ScheduleCellBlock
-                    code="AT-101L"
-                    flag="2-HR LAB"
-                    badge="PRACTICUM"
-                    title="Kinodynamic Chassis Bench Lab"
-                    instructor="Machine Shop Technicians & Staff"
-                    room="Machine Shop Gate 3"
-                    hours="13:00–15:00"
-                    dbSchedule={scheduleMap["MON|13:00"]}
-                    hasDb={hasDbSchedules}
-                  />
-                )}
-
-                {/* Tue */}
-                {isDayVisible(selectedDay, "TUE") && (
-                  <ScheduleCellBlock
-                    code="CYBER-102"
-                    badge="HOLLERITH PUNCH"
-                    title="Algorithmic Punch-Card Logic"
-                    instructor="Prof. Sarah Sterling, D.Sc."
-                    room="Turing Hall Lab 302"
-                    hours="13:00–14:30"
-                    border="border-l-foreground"
-                    dbSchedule={scheduleMap["TUE|13:00"]}
-                    hasDb={hasDbSchedules}
-                  />
-                )}
-
-                {/* Wed */}
-                {isDayVisible(selectedDay, "WED") && (
-                  <ScheduleCellBlock
-                    code="AT-101L"
-                    flag="2-HR LAB"
-                    badge="PRACTICUM"
-                    title="Kinodynamic Chassis Bench Lab"
-                    instructor="Machine Shop Technicians & Staff"
-                    room="Machine Shop Gate 3"
-                    hours="13:00–15:00"
-                    dbSchedule={scheduleMap["WED|13:00"]}
-                    hasDb={hasDbSchedules}
-                  />
-                )}
-
-                {/* Thu */}
-                {isDayVisible(selectedDay, "THU") && (
-                  <ScheduleCellBlock
-                    code="CYBER-102"
-                    badge="HOLLERITH PUNCH"
-                    title="Algorithmic Punch-Card Logic"
-                    instructor="Prof. Sarah Sterling, D.Sc."
-                    room="Turing Hall Lab 302"
-                    hours="13:00–14:30"
-                    border="border-l-foreground"
-                    dbSchedule={scheduleMap["THU|13:00"]}
-                    hasDb={hasDbSchedules}
-                  />
-                )}
-
-                {/* Fri */}
-                {isDayVisible(selectedDay, "FRI") && (
-                  <EmptyBenchCell
-                    label="Individual Bench Assembly"
-                    dbSchedule={scheduleMap["FRI|13:00"]}
-                    hasDb={hasDbSchedules}
-                  />
-                )}
-              </tr>
-
-              {/* Row 7: 14:00 - 15:00 */}
-              <tr className="border-b border-foreground">
-                <td className="p-2 border-r-2 border-foreground font-teletype font-bold text-center bg-secondary/80 text-foreground">
-                  14:00 – 15:00
-                  <span className="block text-[10px] text-muted-foreground font-normal">
-                    PERIOD VI
-                  </span>
-                </td>
-
-                {isDayVisible(selectedDay, "MON") && (
-                  <EmptyBenchCell
-                    label="— Chassis Dyno Rig Inspection —"
-                    dbSchedule={scheduleMap["MON|14:00"]}
-                    hasDb={hasDbSchedules}
-                  />
-                )}
-                {isDayVisible(selectedDay, "TUE") && (
-                  <EmptyBenchCell
-                    label="— Punch Card Verification —"
-                    dbSchedule={scheduleMap["TUE|14:00"]}
-                    hasDb={hasDbSchedules}
-                  />
-                )}
-                {isDayVisible(selectedDay, "WED") && (
-                  <EmptyBenchCell
-                    label="— Chassis Dyno Rig Inspection —"
-                    dbSchedule={scheduleMap["WED|14:00"]}
-                    hasDb={hasDbSchedules}
-                  />
-                )}
-                {isDayVisible(selectedDay, "THU") && (
-                  <EmptyBenchCell
-                    label="— Punch Card Verification —"
-                    dbSchedule={scheduleMap["THU|14:00"]}
-                    hasDb={hasDbSchedules}
-                  />
-                )}
-                {isDayVisible(selectedDay, "FRI") && (
-                  <EmptyBenchCell
-                    label="Curricular Review Session"
-                    dbSchedule={scheduleMap["FRI|14:00"]}
-                    hasDb={hasDbSchedules}
-                  />
-                )}
-              </tr>
-
-              {/* Row 8: 15:00 - 16:00 */}
-              <tr className="border-b border-foreground">
-                <td className="p-2 border-r-2 border-foreground font-teletype font-bold text-center bg-secondary/80 text-foreground">
-                  15:00 – 16:00
-                  <span className="block text-[10px] text-muted-foreground font-normal">
-                    PERIOD VII
-                  </span>
-                </td>
-
-                {/* Mon */}
-                {isDayVisible(selectedDay, "MON") && (
-                  <ScheduleCellBlock
-                    code="PHYS-105"
-                    badge="LEC HALL"
-                    title="Industrial Metallurgy & Mechanics"
-                    instructor="Dr. Margaret H. Shaw"
-                    room="Founders Hall Aud."
-                    hours="15:00–16:30"
-                    border="border-l-foreground"
-                    dbSchedule={scheduleMap["MON|15:00"]}
-                    hasDb={hasDbSchedules}
-                  />
-                )}
-
-                {/* Tue */}
-                {isDayVisible(selectedDay, "TUE") && (
-                  <EmptyBenchCell
-                    label="— Open Study & Drafting —"
-                    dbSchedule={scheduleMap["TUE|15:00"]}
-                    hasDb={hasDbSchedules}
-                  />
-                )}
-
-                {/* Wed */}
-                {isDayVisible(selectedDay, "WED") && (
-                  <ScheduleCellBlock
-                    code="SENATE MANDATE"
-                    badge="ALL-COLLEGIATE"
-                    title="Pioneer Guild Conclave & Assembly"
-                    instructor="Senate Presidium & Chancellor"
-                    room="Founders Quadrangle"
-                    hours="15:00–17:00"
-                    highlight
-                    dbSchedule={scheduleMap["WED|15:00"]}
-                    hasDb={hasDbSchedules}
-                  />
-                )}
-
-                {/* Thu */}
-                {isDayVisible(selectedDay, "THU") && (
-                  <ScheduleCellBlock
-                    code="OFFICE HR"
-                    badge="CONSULTATION"
-                    title="Tutorial & Academic Advisement"
-                    instructor="Prof. S. Sterling, D.Sc."
-                    room="Turing Hall Rm 302"
-                    hours="15:30–17:00"
-                    border="border-l-foreground"
-                    dbSchedule={scheduleMap["THU|15:00"]}
-                    hasDb={hasDbSchedules}
-                  />
-                )}
-
-                {/* Fri */}
-                {isDayVisible(selectedDay, "FRI") && (
-                  <ScheduleCellBlock
-                    code="PHYS-105"
-                    badge="LEC HALL"
-                    title="Industrial Metallurgy & Mechanics"
-                    instructor="Dr. Margaret H. Shaw"
-                    room="Founders Hall Aud."
-                    hours="15:00–16:30"
-                    border="border-l-foreground"
-                    dbSchedule={scheduleMap["FRI|15:00"]}
-                    hasDb={hasDbSchedules}
-                  />
-                )}
-              </tr>
-
-              {/* Row 9: 16:00 - 17:00 */}
-              <tr>
-                <td className="p-2 border-r-2 border-foreground font-teletype font-bold text-center bg-secondary/80 text-foreground">
-                  16:00 – 17:00
-                  <span className="block text-[10px] text-muted-foreground font-normal">
-                    PERIOD VIII
-                  </span>
-                </td>
-
-                {isDayVisible(selectedDay, "MON") && (
-                  <EmptyBenchCell
-                    label="— Department Hall Dismissal —"
-                    dbSchedule={scheduleMap["MON|16:00"]}
-                    hasDb={hasDbSchedules}
-                  />
-                )}
-                {isDayVisible(selectedDay, "TUE") && (
-                  <EmptyBenchCell
-                    label="— Teletype Room Close —"
-                    dbSchedule={scheduleMap["TUE|16:00"]}
-                    hasDb={hasDbSchedules}
-                  />
-                )}
-                {isDayVisible(selectedDay, "WED") && (
-                  <EmptyBenchCell
-                    label="— Senate Recess —"
-                    dbSchedule={scheduleMap["WED|16:00"]}
-                    hasDb={hasDbSchedules}
-                  />
-                )}
-                {isDayVisible(selectedDay, "THU") && (
-                  <EmptyBenchCell
-                    label="— Advisory Desk Sign-Off —"
-                    dbSchedule={scheduleMap["THU|16:00"]}
-                    hasDb={hasDbSchedules}
-                  />
-                )}
-                {isDayVisible(selectedDay, "FRI") && (
-                  <EmptyBenchCell
-                    label="— Campus Gates Lock at 17:30 —"
-                    dbSchedule={scheduleMap["FRI|16:00"]}
-                    hasDb={hasDbSchedules}
-                  />
-                )}
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        {/* Schedule Matrix Footer Ribbon */}
-        <div className="bg-secondary border-t-2 border-foreground px-4 py-2 flex flex-wrap justify-between items-center text-xs font-teletype uppercase">
-          <div>
-            <span className="text-muted-foreground">Schedule Quorum Ratified:</span>{" "}
-            <strong className="text-foreground">Campus Police &amp; Registrar Archive Certified</strong>
-          </div>
-          <div>
-            <span className="text-muted-foreground">Folio Dispatch Terminal:</span>{" "}
-            <strong className="text-primary font-bold">STN-4 Hollerith Print Press</strong>
-          </div>
-        </div>
-      </section>
-
-      {/* ── THREE COLUMN BROADHEET LOWER PANELS ───────────────────────────── */}
-      <section
-        className="grid grid-cols-1 md:grid-cols-3 gap-6"
-        data-purpose="syllabi-and-attendance-dossiers"
-      >
-        {/* Panel 1: Registered Course Catalog */}
-        <article className="border-2 border-foreground bg-card p-5 press-shadow flex flex-col justify-between">
-          <div>
-            <div className="border-b-2 border-foreground pb-2 mb-3">
-              <span className="text-2xs font-teletype font-bold text-primary uppercase tracking-wider block">
-                Curricular Enrollment
-              </span>
-              <h3 className="font-grotesque font-bold text-xl uppercase tracking-tight text-foreground">
-                Registered Syllabi Particulars
-              </h3>
-            </div>
-            <p className="font-press-serif text-xs text-muted-foreground mb-3 italic">
-              Official ledger of approved lectures, laboratories, and professorial chairs assigned
-              to Matriculant {userInfo.name}:
-            </p>
-
-            <div className="space-y-2 font-teletype text-xs">
-              {subjects.length > 0 ? (
-                subjects.slice(0, 4).map((s) => (
-                  <div key={s.id} className="border-2 border-foreground/30 p-2 bg-secondary/40">
-                    <div className="flex justify-between items-center font-bold">
-                      <span className="text-primary">{s.code}</span>
-                      <span>{s.units}.0 UNITS</span>
-                    </div>
-                    <div className="text-[11px] font-press-serif font-bold text-foreground">
-                      {s.name}
-                    </div>
-                    <div className="text-[10px] text-muted-foreground">
-                      Assigned Section • Vulcan Foundry Annex
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <>
-                  <div className="border-2 border-foreground/30 p-2 bg-secondary/40">
-                    <div className="flex justify-between items-center font-bold">
-                      <span className="text-primary">AT-101 / 101L</span>
-                      <span>5.0 UNITS</span>
-                    </div>
-                    <div className="text-[11px] font-press-serif font-bold text-foreground">
-                      Thermodynamics &amp; Machine Bench
-                    </div>
-                    <div className="text-[10px] text-muted-foreground">
-                      Mon/Wed/Fri 08:00 • Machine Gate 3
-                    </div>
-                  </div>
-
-                  <div className="border-2 border-foreground/30 p-2 bg-secondary/40">
-                    <div className="flex justify-between items-center font-bold">
-                      <span className="text-foreground">MATH-104</span>
-                      <span>3.0 UNITS</span>
-                    </div>
-                    <div className="text-[11px] font-press-serif font-bold text-foreground">
-                      Calculus &amp; Slide Rule Comp.
-                    </div>
-                    <div className="text-[10px] text-muted-foreground">
-                      Tue/Thu 09:00 • Turing Lab 201
-                    </div>
-                  </div>
-
-                  <div className="border-2 border-foreground/30 p-2 bg-secondary/40">
-                    <div className="flex justify-between items-center font-bold">
-                      <span className="text-foreground">ELX-110</span>
-                      <span>4.0 UNITS</span>
-                    </div>
-                    <div className="text-[11px] font-press-serif font-bold text-foreground">
-                      Vacuum Tube Circuitry &amp; Power
-                    </div>
-                    <div className="text-[10px] text-muted-foreground">
-                      Mon/Wed 10:00 • Ampere Annex
-                    </div>
-                  </div>
-
-                  <div className="border-2 border-foreground/30 p-2 bg-secondary/40">
-                    <div className="flex justify-between items-center font-bold">
-                      <span className="text-foreground">CYBER-102</span>
-                      <span>3.0 UNITS</span>
-                    </div>
-                    <div className="text-[11px] font-press-serif font-bold text-foreground">
-                      Algorithmic Punch-Card Logic
-                    </div>
-                    <div className="text-[10px] text-muted-foreground">
-                      Tue/Thu 13:00 • Turing Hall 302
-                    </div>
-                  </div>
-                </>
-              )}
-            </div>
+            <h3 className="mt-1 font-grotesque text-lg font-bold tracking-tight text-foreground uppercase sm:text-xl">
+              {viewLabel}
+            </h3>
           </div>
 
-          <div className="mt-4 pt-3 border-t border-foreground text-center">
+          {isAdmin ? (
             <Button
               variant="outline"
-              size="sm"
-              className="w-full text-xs font-teletype font-bold uppercase py-2"
-              onClick={handleDownloadSyllabus}
+              size="xs"
+              onClick={() => setRosterDialogOpen(true)}
+              className="font-teletype text-[10px] font-bold uppercase"
             >
-              Download Detailed Syllabus Dispatch
+              <Users className="h-3.5 w-3.5" />
+              Enrollment Register ({enrollments.length})
             </Button>
-          </div>
-        </article>
+          ) : null}
+        </div>
 
-        {/* Panel 2: Hollerith Attendance Nixie Terminal */}
-        <article className="border-2 border-foreground bg-[#161816] text-[#D4DDD6] p-5 press-shadow flex flex-col justify-between font-teletype">
-          <div>
-            <div className="border-b border-zinc-700 pb-2 mb-3 flex items-center justify-between">
-              <span className="text-[10px] font-bold text-amber-400 uppercase tracking-wider block">
-                Terminal 4-B Audit
-              </span>
-              <span className="text-[9px] bg-zinc-800 text-zinc-300 px-1 border border-zinc-600">
-                PUNCHED CARD IO
-              </span>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-end">
+          <div className="space-y-1 md:col-span-5">
+            <span className="block font-teletype text-[10px] font-bold text-muted-foreground uppercase">
+              View
+            </span>
+            <div className="grid grid-cols-2 gap-1.5 font-teletype text-xs">
+              <ViewButton
+                active={viewFilter === "class"}
+                onClick={() => setViewFilter("class")}
+                label="By Class"
+              />
+              {canUsePersonal ? (
+                <ViewButton
+                  active={viewFilter === "my"}
+                  onClick={() => setViewFilter("my")}
+                  label="My Timetable"
+                />
+              ) : null}
+              <ViewButton
+                active={viewFilter === "faculty"}
+                onClick={() => setViewFilter("faculty")}
+                label="By Faculty"
+              />
+              {canUseMaster ? (
+                <ViewButton
+                  active={viewFilter === "master"}
+                  onClick={() => setViewFilter("master")}
+                  label="Master Register"
+                />
+              ) : null}
             </div>
-            <h3 className="font-grotesque font-bold text-xl uppercase tracking-tight text-white mb-2">
-              Hollerith Attendance &amp; Quorum
-            </h3>
-            <p className="font-press-serif italic text-xs text-zinc-300 mb-4">
-              Mechanical timeclock punch register verified by the Gate 1 Teletype Recorder. Mandatory
-              85% presence mandated for term honors.
+          </div>
+
+          {viewFilter === "class" ? (
+            <div className="space-y-1 md:col-span-7">
+              <label
+                htmlFor="class-section-filter"
+                className="block font-teletype text-[10px] font-bold text-muted-foreground uppercase"
+              >
+                Class Section
+              </label>
+              <Select
+                id="class-section-filter"
+                value={selectedSectionId}
+                onChange={(event) => setSelectedSectionId(event.target.value)}
+                className="h-9 border-2 border-foreground py-1 text-xs"
+              >
+                {sectionOptions.length === 0 ? (
+                  <option value="">No class sections on file</option>
+                ) : null}
+                {sectionOptions.map((section) => (
+                  <option key={section.id} value={section.id}>
+                    {section.label}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          ) : null}
+
+          {viewFilter === "faculty" ? (
+            <div className="space-y-1 md:col-span-7">
+              <label
+                htmlFor="faculty-filter"
+                className="block font-teletype text-[10px] font-bold text-muted-foreground uppercase"
+              >
+                Instructional Faculty
+              </label>
+              <Select
+                id="faculty-filter"
+                value={selectedFacultyId}
+                onChange={(event) => setSelectedFacultyId(event.target.value)}
+                className="h-9 border-2 border-foreground py-1 text-xs"
+              >
+                <option value="">All Instructional Staff</option>
+                {faculty.map((person) => (
+                  <option key={person.id} value={person.id}>
+                    {person.first_name} {person.last_name}
+                    {person.employee_id ? ` (EMP #${person.employee_id})` : ""}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          ) : null}
+
+          {viewFilter === "my" || viewFilter === "master" ? (
+            <p className="font-press-serif text-xs italic text-muted-foreground md:col-span-7">
+              {viewFilter === "my"
+                ? "Your own class load, plus any sit-in, added, or dropped subject exceptions."
+                : "Every subject assignment in the term, across all class sections."}
             </p>
+          ) : null}
+        </div>
+      </section>
 
-            {/* Nixie digital readout box */}
-            <div className="bg-black border border-zinc-700 p-3 text-center mb-4 press-shadow-sm">
-              <div className="text-[10px] text-zinc-500 uppercase tracking-widest mb-1">
-                RECORDED LECTURE HOURS
-              </div>
-              <div className="text-3xl font-teletype font-bold tracking-widest text-amber-400">
-                {String(attendanceCount).padStart(4, "0")}{" "}
-                <span className="text-zinc-600 text-lg font-normal">/ 140 HRS</span>
-              </div>
-              <div className="text-[10px] text-emerald-400 mt-1 uppercase font-bold">
-                ATTENDANCE RATIO: {((attendanceCount / 140) * 100).toFixed(1)}% [QUORUM SATISFIED]
-              </div>
-            </div>
+      {/* ── ADMIN DESK ─────────────────────────────────────────────────── */}
+      {isAdmin ? (
+        <RegistrarDeskCard
+          classSections={classSections}
+          subjects={subjects}
+          students={students}
+          allSchedules={allSchedules}
+          onCreateSection={openCreateSection}
+          onCreateSubject={openCreateSubject}
+          onCreateAssignment={openCreateAssignment}
+          onCreateEnrollment={openCreateEnrollment}
+        />
+      ) : null}
 
-            <div className="space-y-1.5 text-xs text-zinc-300 border-t border-zinc-800 pt-3">
-              <div className="flex justify-between">
-                <span>Card Sequence:</span>
-                <span className="text-zinc-100 font-bold">
-                  #{userInfo.studentId.replace("#", "") || "64-884-TEJADA"}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span>Last Clock-In:</span>
-                <span className="text-zinc-100 font-bold">TODAY 07:54 AM (GATE 3)</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Card Status:</span>
-                <span className="text-emerald-400 font-bold">UNPUNCHED VOID ZERO</span>
-              </div>
-            </div>
+      {/* ── DAY FILTER + REGISTER ──────────────────────────────────────── */}
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-foreground pb-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="bg-foreground px-2 py-1 font-teletype text-xs font-bold tracking-wider text-background uppercase">
+              Timetable Register
+            </span>
+            <span className="font-teletype text-xs text-muted-foreground uppercase">
+              {viewLabel} · {registerSchedules.length} class
+              {registerSchedules.length === 1 ? "" : "es"}
+              {selectedDay === "ALL" ? "" : ` on ${selectedDay}`}
+            </span>
           </div>
 
-          <div className="mt-4 pt-3 border-t border-zinc-800">
-            <Button
-              variant="default"
-              size="sm"
-              className="w-full font-teletype font-bold text-xs uppercase py-2 press-shadow-sm"
-              onClick={handleAttendanceStamp}
-            >
-              Stamp Class Attendance Hollerith Card
-            </Button>
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="mr-1 font-teletype text-[10px] font-bold text-muted-foreground uppercase">
+              Day
+            </span>
+            {DAY_FILTERS.map((day) => (
+              <Button
+                key={day.value}
+                variant={selectedDay === day.value ? "default" : "outline"}
+                size="xs"
+                onClick={() => setSelectedDay(day.value)}
+                className="h-6 px-2 font-teletype text-[10px] font-bold"
+              >
+                {day.label}
+              </Button>
+            ))}
+          </div>
+        </div>
+
+        {registerSchedules.length === 0 ? (
+          <CardEmptyState
+            icon={<CalendarDays className="h-5 w-5" />}
+            title="No scheduled classes"
+            description={
+              displayedSchedules.length > 0
+                ? `No class blocks fall on ${selectedDay}. Switch back to WEEK or pick another day.`
+                : viewFilter === "class"
+                  ? sectionOptions.length === 0
+                    ? "No class sections are on file for this term. An admin can create one from the registrar controls, then assign its subjects."
+                    : "This class section has no subject assignments yet. An admin can assign subjects from the registrar controls."
+                  : viewFilter === "my"
+                    ? "Your class load has no scheduled slots yet. Once an admin assigns subjects to your class section, they appear here."
+                    : "There are no timetable entries for this view in the current term."
+            }
+          />
+        ) : (
+          <ScheduleRegister
+            schedules={registerSchedules}
+            isAdmin={isAdmin}
+            onDelete={handleDeleteAssignment}
+          />
+        )}
+      </section>
+
+      {/* ── THREE PANELS ───────────────────────────────────────────────── */}
+      <section className="grid grid-cols-1 gap-6 md:grid-cols-3">
+        {/* Subject register */}
+        <article className="flex flex-col border-2 border-foreground bg-card p-5 press-shadow">
+          <div className="mb-3 border-b-2 border-foreground pb-2">
+            <span className="block font-teletype text-[10px] font-bold tracking-wider text-primary uppercase">
+              Curricular Load
+            </span>
+            <h3 className="font-grotesque text-xl font-bold tracking-tight text-foreground uppercase">
+              Subject Register
+            </h3>
+          </div>
+
+          {subjectRows.length === 0 ? (
+            <p className="font-press-serif text-xs italic text-muted-foreground">
+              No subjects are attached to this view yet.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {subjectRows.map((row) => (
+                <div
+                  key={row.subject?.id ?? row.slots[0]?.subject_id}
+                  className="border-2 border-foreground bg-card p-2 font-teletype text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2 font-bold">
+                    <span className="text-primary">
+                      {row.subject?.code ?? "SUBJ"}
+                    </span>
+                    <span>{row.subject?.units ?? 0} units</span>
+                  </div>
+                  <div className="font-press-serif text-[11px] font-bold text-foreground">
+                    {row.subject?.name ?? "Untitled subject"}
+                  </div>
+                  {isAdmin && row.subject ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingSubject(row.subject);
+                        setSubjectDialogOpen(true);
+                      }}
+                      className="mt-1 border border-foreground/40 px-1 font-teletype text-[8px] font-bold uppercase hover:bg-foreground hover:text-background"
+                    >
+                      Edit subject
+                    </button>
+                  ) : null}
+                  <div className="mt-1 space-y-0.5 text-[10px] text-muted-foreground">
+                    {row.slots.map((slot) => (
+                      <div
+                        key={slot.id}
+                        className="flex items-center justify-between gap-2"
+                      >
+                        <span>
+                          {slot.day_of_week} {slot.start_time.slice(0, 5)}–
+                          {slot.end_time.slice(0, 5)}
+                        </span>
+                        <span>{slot.room ?? "Room TBD"}</span>
+                        {isAdmin ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingAssignment(slot);
+                              setAssignmentDialogOpen(true);
+                            }}
+                            className="border border-foreground/40 px-1 font-teletype text-[8px] font-bold uppercase hover:bg-foreground hover:text-background"
+                          >
+                            Edit
+                          </button>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="mt-auto space-y-2 pt-4">
+            <div className="flex items-center justify-between border-t border-foreground/30 pt-2 font-teletype text-[10px] font-bold uppercase">
+              <span className="text-muted-foreground">Total units</span>
+              <span className="text-foreground">
+                {subjectRows.reduce(
+                  (total, row) => total + (row.subject?.units ?? 0),
+                  0,
+                )}
+              </span>
+            </div>
+            {isAdmin ? (
+              <Button
+                variant="outline"
+                size="xs"
+                onClick={() => {
+                  setEditingSubject(null);
+                  setSubjectDialogOpen(true);
+                }}
+                className="w-full font-teletype text-[10px] font-bold uppercase"
+              >
+                + Add Subject to Catalog
+              </Button>
+            ) : null}
           </div>
         </article>
 
-        {/* Panel 3: Campus Curricular Statutes */}
-        <article className="border-2 border-foreground bg-card p-5 press-shadow flex flex-col justify-between">
-          <div>
-            <div className="border-b-2 border-foreground pb-2 mb-3">
-              <span className="text-2xs font-teletype font-bold text-primary uppercase tracking-wider block">
-                Registrar Imprimatur
-              </span>
-              <h3 className="font-grotesque font-bold text-xl uppercase tracking-tight text-foreground">
-                Campus Curricular Statutes
-              </h3>
-            </div>
-
-            <div className="space-y-3 font-press-serif text-xs leading-relaxed text-foreground/90">
-              <div className="border-l-2 border-primary pl-2.5">
-                <strong className="font-bold font-teletype text-2xs block uppercase text-foreground">
-                  § 14. Punctuality of Attendance
-                </strong>
-                <span>
-                  Collegiate bells sound precisely at eight minutes prior to the hour. Students
-                  arriving following the chime will surrender lecture slips to the Gate Beadle.
-                </span>
-              </div>
-
-              <div className="border-l-2 border-foreground pl-2.5">
-                <strong className="font-bold font-teletype text-2xs block uppercase text-foreground">
-                  § 22. Machine Shop Apparel
-                </strong>
-                <span>
-                  Canvas or drill-cotton safety aprons and lead-shielded safety spectacles must be
-                  worn inside Machine Shop Gate 3 at all times without exception.
-                </span>
-              </div>
-
-              <div className="border-l-2 border-foreground pl-2.5">
-                <strong className="font-bold font-teletype text-2xs block uppercase text-foreground">
-                  § 39. Slide Rule Standardization
-                </strong>
-                <span>
-                  Only Mannheim or log-log duplex slide rules stamped by the CIT Mathematical Guild
-                  are authorized for midterm computational examinations.
-                </span>
-              </div>
-            </div>
+        {/* Roster / exceptions */}
+        <article className="flex flex-col border-2 border-foreground bg-card p-5 press-shadow">
+          <div className="mb-3 border-b-2 border-foreground pb-2">
+            <span className="block font-teletype text-[10px] font-bold tracking-wider text-primary uppercase">
+              Attendance Roll
+            </span>
+            <h3 className="font-grotesque text-xl font-bold tracking-tight text-foreground uppercase">
+              {viewFilter === "class"
+                ? "Class Roster"
+                : viewFilter === "my"
+                  ? userInfo.role === "faculty"
+                    ? "Teaching Load"
+                    : "My Exceptions"
+                  : viewFilter === "faculty"
+                    ? "Assigned Classes"
+                    : "Register Summary"}
+            </h3>
           </div>
 
-          <div className="mt-4 pt-3 border-t border-foreground font-teletype text-[10px] text-muted-foreground flex justify-between items-center">
-            <span>RATIFIED: SENATE BILL 1964-04</span>
-            <span className="text-primary font-bold uppercase">OFFICIAL SEAL</span>
+          {viewFilter === "class" ? (
+            !isAdmin ? (
+              activeSection ? (
+                <div className="space-y-2 font-teletype text-xs">
+                  <div className="border-2 border-dashed border-foreground/40 bg-secondary/20 p-2">
+                    <span className="block text-[10px] font-bold text-muted-foreground uppercase">
+                      Class Adviser
+                    </span>
+                    <strong className="block text-foreground">
+                      {activeSection.adviser
+                        ? `${activeSection.adviser.first_name} ${activeSection.adviser.last_name}`
+                        : "No adviser assigned"}
+                    </strong>
+                  </div>
+                  <SummaryRow
+                    label="Subjects assigned"
+                    value={activeSection.subject_count ?? 0}
+                  />
+                  <SummaryRow
+                    label="Students enrolled"
+                    value={activeSection.student_count ?? 0}
+                  />
+                  <p className="font-press-serif text-[11px] italic leading-relaxed text-muted-foreground">
+                    The class roll — student names and student numbers — is kept
+                    by the registrar and is not published on the public
+                    timetable.
+                  </p>
+                </div>
+              ) : (
+                <p className="font-press-serif text-xs italic text-muted-foreground">
+                  No class section selected.
+                </p>
+              )
+            ) : roster.length === 0 ? (
+              <p className="font-press-serif text-xs italic text-muted-foreground">
+                No students match this class cohort yet.
+              </p>
+            ) : (
+              <ul className="divide-y divide-dashed divide-foreground/30">
+                {roster.map((student) => (
+                  <li
+                    key={student.id}
+                    className="flex items-center justify-between gap-2 py-1.5 font-teletype text-xs"
+                  >
+                    <span>
+                      <strong className="block text-foreground">
+                        {student.last_name}, {student.first_name}
+                      </strong>
+                      <span className="text-[10px] text-muted-foreground">
+                        {student.student_id
+                          ? `#${student.student_id}`
+                          : "No student ID"}
+                      </span>
+                    </span>
+                    <Badge
+                      variant="outline"
+                      size="sm"
+                      className="font-teletype text-[8px] font-bold uppercase"
+                    >
+                      {student.section ?? "—"}
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+            )
+          ) : null}
+
+          {viewFilter === "my" && userInfo.role !== "faculty" ? (
+            enrollments.length === 0 ? (
+              <p className="font-press-serif text-xs italic text-muted-foreground">
+                No sit-in, added, or dropped subjects on file. Your timetable is
+                the regular class load.
+              </p>
+            ) : (
+              <ul className="space-y-2">
+                {enrollments.map((enrollment) => (
+                  <li
+                    key={enrollment.id}
+                    className="border-2 border-foreground/40 bg-secondary/20 p-2 font-teletype text-xs"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <strong className="text-primary">
+                        {enrollment.subjects?.code ?? "SUBJ"}
+                      </strong>
+                      <Badge
+                        variant="outline"
+                        size="sm"
+                        className="font-teletype text-[8px] font-bold uppercase"
+                      >
+                        {enrollment.enrollment_type.replace("_", "-")}
+                      </Badge>
+                    </div>
+                    <span className="block font-press-serif text-[11px] italic text-muted-foreground">
+                      {enrollment.subjects?.name ?? "Subject"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )
+          ) : null}
+
+          {viewFilter === "faculty" ||
+          (viewFilter === "my" && userInfo.role === "faculty") ? (
+            facultyClasses.length === 0 ? (
+              <p className="font-press-serif text-xs italic text-muted-foreground">
+                No classes assigned for the current term.
+              </p>
+            ) : (
+              <ul className="divide-y divide-dashed divide-foreground/30">
+                {facultyClasses.map((row) => (
+                  <li
+                    key={row.class_section_id}
+                    className="py-1.5 font-teletype text-xs"
+                  >
+                    <strong className="block text-foreground">
+                      {row.courses?.code ?? "CLASS"}
+                      {row.majors?.code ? ` ${row.majors.code}` : ""} —{" "}
+                      {row.year_level} Sec {row.section}
+                    </strong>
+                    <span className="text-[10px] text-muted-foreground">
+                      {row.subjects?.code ?? "Subject"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )
+          ) : null}
+
+          {viewFilter === "master" ? (
+            <ul className="space-y-1 font-teletype text-xs">
+              <SummaryRow label="Class sections" value={classSections.length} />
+              <SummaryRow
+                label="Subject assignments"
+                value={allSchedules.length}
+              />
+              <SummaryRow
+                label="Registered students"
+                value={totalStudents}
+              />
+              <SummaryRow
+                label="Student exceptions"
+                value={enrollments.length}
+              />
+            </ul>
+          ) : null}
+
+          <div className="mt-auto flex items-center gap-2 border-t border-foreground/30 pt-3">
+            <Users className="h-4 w-4 text-muted-foreground" />
+            <span className="font-teletype text-[10px] uppercase text-muted-foreground">
+              {viewFilter === "class"
+                ? isAdmin
+                  ? `${roster.length} student${roster.length === 1 ? "" : "s"} in this cohort`
+                  : `${activeSection?.student_count ?? 0} students in this cohort`
+                : viewFilter === "my"
+                  ? `${personalSchedules.length} scheduled slot${personalSchedules.length === 1 ? "" : "s"}`
+                  : `${totalStudents} students on the register`}
+            </span>
+          </div>
+        </article>
+
+        {/* Registrar directory / summary */}
+        <article className="flex flex-col border-2 border-foreground bg-card p-5 press-shadow">
+          <div className="mb-3 border-b-2 border-foreground pb-2">
+            <span className="block font-teletype text-[10px] font-bold tracking-wider text-primary uppercase">
+              Registrar Record
+            </span>
+            <h3 className="font-grotesque text-xl font-bold tracking-tight text-foreground uppercase">
+              {isAdmin ? "Class Section Directory" : "Term Summary"}
+            </h3>
+          </div>
+
+          {isAdmin ? (
+            classSections.length === 0 ? (
+              <p className="font-press-serif text-xs italic text-muted-foreground">
+                No class sections on file. Create one to begin scheduling.
+              </p>
+            ) : (
+              <ul className="space-y-2">
+                {classSections.map((section) => (
+                  <li
+                    key={section.id}
+                    className="border-2 border-foreground/40 bg-secondary/20 p-2"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="font-teletype text-xs">
+                        <strong className="block text-foreground">
+                          {formatSection(section)}
+                        </strong>
+                        <span className="text-[10px] text-muted-foreground">
+                          {section.adviser
+                            ? `Adviser: ${section.adviser.first_name} ${section.adviser.last_name}`
+                            : "No adviser assigned"}
+                        </span>
+                        <span className="mt-0.5 flex gap-2 text-[10px] text-muted-foreground">
+                          <span>{section.subject_count ?? 0} subjects</span>
+                          <span>·</span>
+                          <span>{section.student_count ?? 0} students</span>
+                        </span>
+                      </div>
+                      <div className="flex shrink-0 flex-col gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingSection(section);
+                            setSectionDialogOpen(true);
+                          }}
+                          className="border border-foreground px-1.5 py-0.5 font-teletype text-[9px] font-bold uppercase hover:bg-foreground hover:text-background"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteSection(section)}
+                          className="border border-destructive/50 px-1.5 py-0.5 font-teletype text-[9px] font-bold text-destructive uppercase hover:bg-destructive/10"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )
+          ) : (
+            <div className="space-y-3">
+              <ul className="space-y-1 font-teletype text-xs">
+                <SummaryRow label="Class sections" value={classSections.length} />
+                <SummaryRow
+                  label="Subject slots"
+                  value={allSchedules.length}
+                />
+                <SummaryRow label="Subjects" value={subjects.length} />
+                <SummaryRow label="Students" value={totalStudents} />
+              </ul>
+              <p className="border-t border-foreground/30 pt-2 font-press-serif text-[11px] italic leading-relaxed text-muted-foreground">
+                Regular load is derived from each class section&apos;s subject
+                assignments. Student exceptions — sit-ins, added subjects, and
+                dropped subjects — are recorded separately so one irregular
+                student never changes the rest of the class timetable.
+              </p>
+            </div>
+          )}
+
+          <div className="mt-auto flex items-center gap-2 border-t border-foreground/30 pt-3">
+            <GraduationCap className="h-4 w-4 text-muted-foreground" />
+            <span className="font-teletype text-[10px] uppercase text-muted-foreground">
+              AY {academicYear} · Registrar archive
+            </span>
           </div>
         </article>
       </section>
 
-      {/* ── FOLIO PAGINATION ──────────────────────────────────────────────── */}
-      <nav
-        aria-label="Folio Pagination"
-        className="border-t-2 border-b-2 border-foreground py-2 mb-8 flex flex-wrap items-center justify-between font-teletype text-xs uppercase gap-2"
-      >
-        <div className="font-bold text-foreground">
-          SECTION FOLIO:{" "}
-          <span className="text-primary font-bold">
-            SECTION S • SHEET {activeSheet} OF 3 ({activeSheet === 1 ? "MICHAELMAS ROSTER" : activeSheet === 2 ? "LABORATORY PRACTICUMS" : "EXAMINATION FOLIO"})
-          </span>
-        </div>
+      <footer className="flex flex-col items-center justify-between gap-2 border-t-2 border-foreground pt-3 font-teletype text-[10px] text-muted-foreground uppercase sm:flex-row">
+        <span>Official class timetable · College of Industrial Technology</span>
+        <span>
+          {viewLabel} · AY {academicYear}
+        </span>
+      </footer>
 
-        <div className="flex items-center space-x-1">
-          <Button
-            variant="outline"
-            size="xs"
-            disabled={activeSheet === 1}
-            onClick={() => setActiveSheet((prev) => Math.max(1, prev - 1))}
-          >
-            ← PREV
-          </Button>
+      {/* ── DIALOGS ────────────────────────────────────────────────────── */}
+      <SubjectDialog
+        key={`subject-${subjectDialogOpen ? "open" : "closed"}-${editingSubject?.id ?? "new"}`}
+        subject={editingSubject}
+        open={subjectDialogOpen}
+        onOpenChange={setSubjectDialogOpen}
+        onSuccess={handleRefresh}
+      />
 
-          {[1, 2, 3].map((page) => (
-            <Button
-              key={page}
-              variant={activeSheet === page ? "default" : "outline"}
-              size="xs"
-              onClick={() => setActiveSheet(page)}
-            >
-              {page}
-            </Button>
-          ))}
+      <ClassSectionDialog
+        key={`section-${sectionDialogOpen ? "open" : "closed"}-${editingSection?.id ?? "new"}`}
+        section={editingSection}
+        open={sectionDialogOpen}
+        onOpenChange={setSectionDialogOpen}
+        onSuccess={handleRefresh}
+        courses={courses}
+        majors={majors}
+        faculty={faculty}
+        defaultAcademicYear={academicYear}
+      />
 
-          <Button
-            variant="outline"
-            size="xs"
-            disabled={activeSheet === 3}
-            onClick={() => setActiveSheet((prev) => Math.min(3, prev + 1))}
-          >
-            NEXT →
-          </Button>
-        </div>
+      <SubjectAssignmentDialog
+        key={`assignment-${assignmentDialogOpen ? "open" : "closed"}-${editingAssignment?.id ?? "new"}`}
+        assignment={editingAssignment}
+        open={assignmentDialogOpen}
+        onOpenChange={setAssignmentDialogOpen}
+        onSuccess={handleRefresh}
+        classSections={sectionOptions}
+        subjects={subjects}
+        faculty={faculty}
+        defaultAcademicYear={academicYear}
+        onOpenClassSectionDialog={() => {
+          setAssignmentDialogOpen(false);
+          openCreateSection();
+        }}
+        onOpenSubjectDialog={() => {
+          setAssignmentDialogOpen(false);
+          openCreateSubject();
+        }}
+      />
 
-        <div className="text-muted-foreground text-2xs">
-          SENATE PRESS OPERATOR: <strong className="text-foreground">STN-4 LINOTYPE</strong>
-        </div>
-      </nav>
+      <StudentEnrollmentDialog
+        key={`enrollment-${enrollmentDialogOpen ? "open" : "closed"}-${editingEnrollment?.id ?? "new"}`}
+        enrollment={editingEnrollment}
+        open={enrollmentDialogOpen}
+        onOpenChange={setEnrollmentDialogOpen}
+        onSuccess={handleRefresh}
+        students={students}
+        subjects={subjects}
+        classSections={sectionOptions}
+        defaultAcademicYear={academicYear}
+      />
+
+      <EnrollmentRosterDialog
+        enrollments={enrollments}
+        open={rosterDialogOpen}
+        onOpenChange={setRosterDialogOpen}
+        onSuccess={handleRefresh}
+        academicYear={academicYear}
+        onOpenAdd={openCreateEnrollment}
+        onEdit={(enrollment) => {
+          setEditingEnrollment(enrollment);
+          setEnrollmentDialogOpen(true);
+        }}
+      />
     </div>
   );
 }
 
-function isDayVisible(filter: DayFilter, day: "MON" | "TUE" | "WED" | "THU" | "FRI"): boolean {
-  if (filter === "ALL" || filter === "SAT") return true;
-  return filter === day;
-}
-
-interface ScheduleCellBlockProps {
-  code: string;
-  flag?: string;
-  badge: string;
-  title: string;
-  instructor: string;
-  room: string;
-  hours: string;
-  border?: string;
-  highlight?: boolean;
-  dbSchedule?: ClassSchedule | null;
-  hasDb?: boolean;
-}
-
-function ScheduleCellBlock({
-  code,
-  flag,
-  badge,
-  title,
-  instructor,
-  room,
-  hours,
-  border = "border-l-primary",
-  highlight = false,
-  dbSchedule,
-  hasDb,
-}: ScheduleCellBlockProps) {
-  // If there are real database schedules and one matches this slot, use it!
-  const finalCode = hasDb && dbSchedule ? dbSchedule.subjects?.code ?? code : code;
-  const finalTitle = hasDb && dbSchedule ? dbSchedule.subjects?.name ?? title : title;
-  const finalInstructor =
-    hasDb && dbSchedule?.personnel
-      ? `${dbSchedule.personnel.first_name} ${dbSchedule.personnel.last_name}`
-      : instructor;
-  const finalRoom = hasDb && dbSchedule?.room ? dbSchedule.room : room;
-  const finalHours =
-    hasDb && dbSchedule
-      ? `${dbSchedule.start_time.slice(0, 5)}–${dbSchedule.end_time.slice(0, 5)}`
-      : hours;
-
+function ViewButton({
+  active,
+  onClick,
+  label,
+}: {
+  active: boolean;
+  onClick: () => void;
+  label: string;
+}) {
   return (
-    <td
+    <button
+      type="button"
+      onClick={onClick}
       className={cn(
-        "p-2.5 border-r-2 last:border-r-0 border-foreground align-top relative border-l-4",
-        border,
-        highlight ? "bg-primary/10" : "bg-card",
+        "border-2 border-foreground px-2 py-1.5 text-center font-teletype text-xs font-bold uppercase transition-all",
+        active
+          ? "bg-primary text-primary-foreground press-shadow-sm"
+          : "bg-card text-foreground hover:bg-secondary",
       )}
     >
-      <div className="font-teletype text-[9px] flex items-center justify-between font-bold uppercase mb-0.5">
-        <span className={cn(highlight ? "text-primary font-black" : "text-foreground")}>
-          {finalCode} {flag ? `• ${flag}` : ""}
-        </span>
-        <Badge
-          variant={badge === "REQUIRED" || highlight ? "default" : "secondary"}
-          size="sm"
-          className="text-[8px] px-1 py-0 h-4 font-teletype font-bold tracking-wider"
-        >
-          {badge}
-        </Badge>
-      </div>
-
-      <div
-        className={cn(
-          "font-grotesque font-bold text-sm leading-tight mt-0.5",
-          highlight ? "text-primary" : "text-foreground",
-        )}
-      >
-        {finalTitle}
-      </div>
-
-      <div className="text-[11px] italic text-muted-foreground font-press-serif mt-0.5">
-        {finalInstructor}
-      </div>
-
-      <div className="mt-2 text-[9px] font-teletype text-muted-foreground border-t border-foreground/20 pt-1 flex justify-between font-bold">
-        <span>{finalRoom}</span>
-        <span className="text-foreground">{finalHours}</span>
-      </div>
-    </td>
+      {label}
+    </button>
   );
 }
 
-function EmptyBenchCell({
-  label,
-  dbSchedule,
-  hasDb,
-}: {
-  label: string;
-  dbSchedule?: ClassSchedule | null;
-  hasDb?: boolean;
-}) {
-  if (hasDb && dbSchedule) {
-    return (
-      <ScheduleCellBlock
-        code={dbSchedule.subjects?.code ?? "SUBJ"}
-        badge="CLASS"
-        title={dbSchedule.subjects?.name ?? "Class Session"}
-        instructor={
-          dbSchedule.personnel
-            ? `${dbSchedule.personnel.first_name} ${dbSchedule.personnel.last_name}`
-            : "Staff"
-        }
-        room={dbSchedule.room ?? "TBD"}
-        hours={`${dbSchedule.start_time.slice(0, 5)}–${dbSchedule.end_time.slice(0, 5)}`}
-        border="border-l-foreground"
-      />
-    );
-  }
-
+function SummaryRow({ label, value }: { label: string; value: number }) {
   return (
-    <td className="p-2.5 border-r-2 last:border-r-0 border-foreground bg-secondary/30 text-muted-foreground font-teletype text-[10px] italic text-center align-middle">
-      {label}
-    </td>
+    <li className="flex items-center justify-between gap-2 border-b border-dashed border-foreground/20 py-1 last:border-b-0">
+      <span className="text-muted-foreground uppercase">{label}</span>
+      <strong className="text-foreground">{value}</strong>
+    </li>
   );
 }

@@ -1,16 +1,32 @@
 import { getCurrentUserProfile } from "@/lib/supabase/current-user";
 import { createClient } from "@/lib/supabase/server";
 import {
-  getStudentTimetable,
-  getFacultySchedule,
   getAllClassSchedules,
+  getAllStudentEnrollments,
+  getClassSections,
+  getCourseOptions,
+  getFacultyOptions,
+  getFacultySchedule,
+  getMajorOptions,
+  getStudentOptions,
+  getStudentTimetable,
   getSubjects,
+  getScheduleSchemaStatus,
+  resolveClassSectionId,
 } from "@/features/schedule/action/queries";
 import { Masthead } from "@/components/layouts/Masthead";
 import { DeskDispatchTicker } from "@/components/layouts/DeskDispatchTicker";
 import { mastheadDateline } from "@/utils/formatters";
+import { ROLES } from "@/utils/constants/roles";
 import ScheduleClient from "./ScheduleClient";
-import type { ClassSchedule, Subject } from "@/features/schedule/types";
+import type {
+  ClassSchedule,
+  StudentOption,
+  StudentSubjectEnrollment,
+  Subject,
+} from "@/features/schedule/types";
+
+export const dynamic = "force-dynamic";
 
 const ACADEMIC_YEAR = "2026-27";
 
@@ -26,149 +42,255 @@ const TIME_SLOTS: string[] = [
   "16:00",
 ];
 
-function groupSchedulesByDayAndTime(
-  schedules: ClassSchedule[],
-): Record<string, ClassSchedule | null> {
-  const map: Record<string, ClassSchedule | null> = {};
-  TIME_SLOTS.forEach((time) => {
-    ["MON", "TUE", "WED", "THU", "FRI"].forEach((day) => {
-      map[`${day}|${time}`] = null;
-    });
-  });
-  schedules.forEach((s) => {
-    map[`${s.day_of_week}|${s.start_time}`] = s;
-  });
-  return map;
-}
-
-export interface StudentUserInfo {
+export interface ScheduleUserInfo {
   id?: string;
   name: string;
-  studentId: string;
-  course: string;
-  major?: string | null;
-  standing: string;
-  rfidUid?: string | null;
-  advisor: string;
-  registeredLoad: string;
+  identifier: string;
   role: "student" | "faculty" | "admin" | "guest";
+  subtitle: string;
+  /** Secondary line: RFID, employee ID, or office note. */
+  detail?: string | null;
+  /** The student's resolved class section for the term, when it exists. */
+  classSectionId?: string | null;
+}
+
+interface StudentRow {
+  id: string;
+  student_id: string | null;
+  first_name: string;
+  last_name: string;
+  rfid_uid: string | null;
+  course_id: string | null;
+  major_id: string | null;
+  year_level: string | null;
+  section: string | null;
+  courses?: { name: string; code: string } | null;
+  majors?: { name: string; code: string } | null;
+}
+
+interface PersonnelRow {
+  id: string;
+  first_name: string;
+  last_name: string;
+  employee_id: string | null;
+  ranks?: { name: string } | null;
+  designations?: { name: string } | null;
 }
 
 export default async function SchedulePage() {
   const current = await getCurrentUserProfile();
-  const profile = current?.profile;
-  const roleId = (profile?.role_id as number) ?? null;
-
-  const schedules: ClassSchedule[] = [];
-  let userInfo: StudentUserInfo = {
-    name: "Revert Laurence Tejada",
-    studentId: "#214290",
-    course: "Bachelor of Industrial Technology",
-    major: "Internal Combustion Systems & Automotive Machine Tooling",
-    standing: "1st Year Classman",
-    rfidUid: "17884224",
-    advisor: "Prof. S. Sterling, D.Sc.",
-    registeredLoad: "21.0 Units (7 Courses)",
-    role: "guest",
-  };
-
+  const roleId = (current?.profile?.role_id as number) ?? null;
+  const isAdmin = roleId === ROLES.ADMIN;
   const supabase = await createClient();
 
-  if (roleId === 2 && current?.user) {
-    userInfo.role = "student";
-    const [timetableResult, studentResult] = await Promise.all([
-      getStudentTimetable(current.user.id, ACADEMIC_YEAR),
+  let userInfo: ScheduleUserInfo = {
+    name: "Public Reading Room",
+    identifier: "GUEST",
+    role: "guest",
+    subtitle: "Master class timetable · the register is open to the public.",
+  };
+
+  let personalSchedules: ClassSchedule[] = [];
+  let personalEnrollments: StudentSubjectEnrollment[] = [];
+  let defaultSectionId: string | null = null;
+
+  if (roleId === ROLES.STUDENT && current?.user) {
+    const [{ data }, timetable] = await Promise.all([
       supabase
         .from("students")
-        .select("*, courses ( name, code ), majors ( name, code )")
+        .select(
+          "id, student_id, first_name, last_name, rfid_uid, course_id, major_id, year_level, section, courses ( name, code ), majors ( name, code )",
+        )
         .eq("id", current.user.id)
         .maybeSingle(),
+      getStudentTimetable(current.user.id, ACADEMIC_YEAR),
     ]);
 
-    if (timetableResult.success) {
-      schedules.push(...timetableResult.data.classSchedule);
-    }
+    const student = data as unknown as StudentRow | null;
 
-    if (studentResult.data) {
-      const s = studentResult.data;
+    if (student) {
+      const course = student.courses
+        ? `${student.courses.code} — ${student.courses.name}`
+        : "Course not recorded";
+      const major = student.majors?.name
+        ? ` (Major in ${student.majors.name})`
+        : "";
+
       userInfo = {
-        id: s.id,
-        name: `${s.first_name} ${s.last_name}`,
-        studentId: s.student_id ? `#${s.student_id}` : "#214290",
-        course: s.courses?.name ?? "Bachelor of Industrial Technology",
-        major: s.majors?.name ?? null,
-        standing: s.year_level ? `${s.year_level} Classman` : "1st Year Classman",
-        rfidUid: s.rfid_uid ?? "17884224",
-        advisor: "Prof. S. Sterling, D.Sc.",
-        registeredLoad: schedules.length > 0 ? `${schedules.length * 3}.0 Units (${schedules.length} Courses)` : "21.0 Units (7 Courses)",
+        id: student.id,
+        name: `${student.first_name} ${student.last_name}`,
+        identifier: student.student_id ? `#${student.student_id}` : "NO ID",
         role: "student",
+        subtitle: `${course}${major}`,
+        detail:
+          student.year_level && student.section
+            ? `${student.year_level} · Section ${student.section}`
+            : "Year and section not recorded",
+      };
+
+      defaultSectionId = await resolveClassSectionId(
+        {
+          course_id: student.course_id,
+          major_id: student.major_id,
+          year_level: student.year_level,
+          section: student.section,
+        },
+        ACADEMIC_YEAR,
+      );
+    } else {
+      userInfo = {
+        id: current.user.id,
+        name: "Student record pending",
+        identifier: "NO ID",
+        role: "student",
+        subtitle: "Complete your student profile to receive a timetable.",
       };
     }
-  } else if (roleId === 1 && current?.user) {
-    userInfo.role = "faculty";
-    const [facultyResult, personnelResult] = await Promise.all([
-      getFacultySchedule(current.user.id, ACADEMIC_YEAR),
+
+    if (timetable.success) {
+      personalSchedules = timetable.data.classSchedule;
+      personalEnrollments = timetable.data.enrollments;
+    }
+  } else if (roleId === ROLES.FACULTY && current?.user) {
+    const [{ data }, load] = await Promise.all([
       supabase
         .from("personnel")
-        .select("*, ranks ( name ), designations ( name )")
+        .select(
+          "id, first_name, last_name, employee_id, ranks ( name ), designations ( name )",
+        )
         .eq("id", current.user.id)
         .maybeSingle(),
+      getFacultySchedule(current.user.id, ACADEMIC_YEAR),
     ]);
 
-    if (facultyResult.success) {
-      schedules.push(...facultyResult.data);
-    }
+    const person = data as unknown as PersonnelRow | null;
 
-    if (personnelResult.data) {
-      const p = personnelResult.data;
-      userInfo = {
-        id: p.id,
-        name: `${p.first_name} ${p.last_name}`,
-        studentId: p.employee_id ? `EMP #${p.employee_id}` : "FACULTY",
-        course: p.designations?.name ?? "Department of Industrial Technology",
-        major: p.ranks?.name ?? "Professorial Chair",
-        standing: p.ranks?.name ?? "Full Professor",
-        rfidUid: "FAC-AUDITED",
-        advisor: "Academic Senate Presidium",
-        registeredLoad: schedules.length > 0 ? `${schedules.length * 3}.0 Units (${schedules.length} Assigned Sections)` : "18.0 Teaching Units",
-        role: "faculty",
-      };
+    userInfo = {
+      id: current.user.id,
+      name: person
+        ? `${person.first_name} ${person.last_name}`
+        : "Faculty record pending",
+      identifier: person?.employee_id
+        ? `EMP #${person.employee_id}`
+        : "FACULTY",
+      role: "faculty",
+      subtitle:
+        person?.designations?.name ??
+        person?.ranks?.name ??
+        "Instructional staff · College of Industrial Technology",
+      detail: person?.ranks?.name ?? null,
+    };
+
+    if (load.success) {
+      personalSchedules = load.data;
     }
-  } else {
-    if (roleId === 0) userInfo.role = "admin";
-    const result = await getAllClassSchedules(ACADEMIC_YEAR);
-    if (result.success) {
-      schedules.push(...result.data);
-    }
+  } else if (isAdmin && current?.user) {
+    const { data } = await supabase
+      .from("personnel")
+      .select("id, first_name, last_name, employee_id, ranks ( name )")
+      .eq("id", current.user.id)
+      .maybeSingle();
+
+    const person = data as unknown as PersonnelRow | null;
+
+    userInfo = {
+      id: current.user.id,
+      name: person
+        ? `${person.first_name} ${person.last_name}`
+        : "Registrar's Office",
+      identifier: person?.employee_id
+        ? `EMP #${person.employee_id}`
+        : "ADMIN",
+      role: "admin",
+      subtitle:
+        person?.ranks?.name ??
+        "Curricular Directorate · timetable and enrollment authority",
+      detail: "Full read and write access to the class register.",
+    };
   }
 
-  const scheduleMap = groupSchedulesByDayAndTime(schedules);
+  const [
+    subjectsResult,
+    coursesResult,
+    majorsResult,
+    facultyResult,
+    sectionsResult,
+    allSchedulesResult,
+    enrollmentsResult,
+  ] = await Promise.all([
+    getSubjects(),
+    getCourseOptions(),
+    getMajorOptions(),
+    getFacultyOptions(),
+    getClassSections(ACADEMIC_YEAR),
+    getAllClassSchedules(ACADEMIC_YEAR),
+    // Only admins see the whole exception register. Students and faculty get
+    // their own enrollments from the personal timetable above, so another
+    // student's rows never reach the client.
+    isAdmin
+      ? getAllStudentEnrollments(ACADEMIC_YEAR)
+      : Promise.resolve({
+          success: true as const,
+          data: [] as StudentSubjectEnrollment[],
+        }),
+  ]);
 
-  let subjects: Subject[] = [];
-  const subjectsResult = await getSubjects();
-  if (subjectsResult.success) {
-    subjects = subjectsResult.data;
+  // The student directory includes names and student numbers, so it is only
+  // loaded for the registrar. Guests, students, and faculty see aggregate
+  // class counts instead.
+  const studentsResult = isAdmin
+    ? await getStudentOptions()
+    : { success: true as const, data: [] as StudentOption[] };
+
+  const subjects: Subject[] = subjectsResult.success ? subjectsResult.data : [];
+  const courses = coursesResult.success ? coursesResult.data : [];
+  const majors = majorsResult.success ? majorsResult.data : [];
+  const faculty = facultyResult.success ? facultyResult.data : [];
+  const students = studentsResult.success ? studentsResult.data : [];
+  const classSections = sectionsResult.success ? sectionsResult.data : [];
+  const allSchedules = allSchedulesResult.success ? allSchedulesResult.data : [];
+  const enrollments = isAdmin
+    ? enrollmentsResult.success
+      ? enrollmentsResult.data
+      : []
+    : personalEnrollments;
+
+  if (!defaultSectionId) {
+    defaultSectionId = classSections[0]?.id ?? null;
   }
+
+  const schemaStatus = await getScheduleSchemaStatus();
+  const schemaNotice =
+    schemaStatus === "missing"
+      ? {
+          title: "Class register not installed",
+          body: "The class_sections, class_subject_assignments, and student_subject_enrollments tables are missing from this Supabase project. Run supabase/migrations/20261118000000_class_sections.sql in the SQL editor, then reload this page.",
+        }
+      : schemaStatus === "error"
+        ? {
+            title: "Class register unavailable",
+            body: "The class register could not be read. Check the Supabase connection and row-level security policies, then reload this page.",
+          }
+        : null;
 
   const todayFormatted = mastheadDateline();
 
   return (
     <div className="flex flex-col">
-      {/* SENATE DISPATCH WIRE */}
       <DeskDispatchTicker
-        label="CIT Senate Dispatch"
-        headline="Student Curricular Timetable & Lecture Roster • Folio SC-1964-08"
+        label="Registrar Dispatch"
+        headline="Class Timetable, Subject Assignments & Irregular Student Register"
         transmission="Schedule-Reg/01"
         chips={[
-          { label: `Matriculant: ${userInfo.name} (${userInfo.studentId})` },
-          { label: `Term: ${ACADEMIC_YEAR} (Michaelmas)`, strong: true },
+          { label: `${userInfo.name} · ${userInfo.identifier}` },
+          { label: `Term: AY ${ACADEMIC_YEAR}`, strong: true },
+          { label: `${allSchedules.length} Scheduled Slots` },
         ]}
       />
 
-      {/* MASTER NEWSPAPER MASTHEAD */}
       <Masthead
         title="The Timetable Gazette"
-        tagline="Official Weekly Lecture Syllabus & Laboratory Practicum"
+        tagline="Official weekly lecture syllabus & laboratory practicum"
         topLeft="Vol. XXXVI • Curriculum Folio 18"
         topCenter="Aklan State University — College of Industrial Technology"
         topRight="Registrar Archive • Section P-18"
@@ -177,14 +299,39 @@ export default async function SchedulePage() {
         right={todayFormatted}
       />
 
-      <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-8 space-y-8">
+      <main className="mx-auto w-full max-w-7xl space-y-8 px-4 py-6 sm:px-8">
+        {schemaNotice ? (
+          <section
+            role="status"
+            className="border-2 border-destructive bg-destructive/10 p-4 press-shadow sm:p-5"
+          >
+            <span className="w-fit bg-destructive px-2 py-0.5 font-teletype text-[10px] font-bold tracking-wider text-white uppercase">
+              Registrar Notice
+            </span>
+            <h2 className="mt-2 font-grotesque text-lg font-bold tracking-tight text-foreground uppercase">
+              {schemaNotice.title}
+            </h2>
+            <p className="mt-1 font-press-serif text-xs italic leading-relaxed text-foreground">
+              {schemaNotice.body}
+            </p>
+          </section>
+        ) : null}
+
         <ScheduleClient
-          scheduleMap={scheduleMap}
+          userInfo={userInfo}
+          isAdmin={isAdmin}
+          academicYear={ACADEMIC_YEAR}
           timeSlots={TIME_SLOTS}
           subjects={subjects}
-          userInfo={userInfo}
-          academicYear={ACADEMIC_YEAR}
-          hasDbSchedules={schedules.length > 0}
+          courses={courses}
+          majors={majors}
+          faculty={faculty}
+          students={students}
+          classSections={classSections}
+          allSchedules={allSchedules}
+          personalSchedules={personalSchedules}
+          enrollments={enrollments}
+          defaultSectionId={defaultSectionId}
         />
       </main>
     </div>

@@ -5,57 +5,84 @@ import type { ClassSchedule } from "../types";
 
 interface ScheduleCellProps {
   schedule: ClassSchedule | null;
-  /** If true, this cell is a student override (irregular student subject). */
+  /** If true, this cell is a student exception (sit-in / added subject). */
   isOverride?: boolean;
+  /** Renders a remove control for admins. */
+  onDelete?: () => void;
 }
 
 export default function ScheduleCell({
   schedule,
   isOverride = false,
+  onDelete,
 }: ScheduleCellProps) {
   if (!schedule) {
     return (
-      <div className="p-2 border-r-2 border-foreground bg-pulp text-center align-middle h-full">
-        <span className="text-zinc-400 text-[10px] font-mono italic">
+      <div className="flex h-full min-h-14 items-center justify-center border-r-2 border-foreground/20 bg-secondary/30 p-2">
+        <span className="font-teletype text-[10px] italic text-muted-foreground">
           —
         </span>
       </div>
     );
   }
 
-  const isRequired = !isOverride;
-  const badgeColor = isOverride
-    ? "border-crimson text-crimson bg-crimson/10"
-    : "border-primary text-primary bg-primary/10";
-
+  const isException = isOverride || schedule.isRetake;
   const startHour = schedule.start_time.slice(0, 5);
   const endHour = schedule.end_time.slice(0, 5);
+  const teacher = schedule.personnel
+    ? `${schedule.personnel.first_name} ${schedule.personnel.last_name}`
+    : "Unassigned";
 
   return (
     <div
       className={cn(
-        "p-2 border-r-2 border-foreground bg-card align-top relative border-l-4 h-full",
-        isRequired ? "border-l-crimson" : "border-l-primary",
+        "relative flex h-full min-h-14 flex-col gap-0.5 border-r-2 border-foreground/20 border-l-4 p-2 align-top",
+        isException
+          ? "border-l-primary bg-primary/5"
+          : "border-l-foreground bg-card",
       )}
     >
-      <div className="font-teletype text-[9px] flex items-center justify-between text-foreground font-bold uppercase mb-0.5">
-        <span>{schedule.subjects?.code ?? "—"}</span>
-        <span className={cn("px-1 text-[8px]", badgeColor)}>
-          {isOverride ? "IRREGULAR" : "REQUIRED"}
+      <div className="flex items-center justify-between gap-1 font-teletype text-[9px] font-bold uppercase">
+        <span className={cn(isException ? "text-primary" : "text-foreground")}>
+          {schedule.subjects?.code ?? "—"}
+        </span>
+        <span
+          className={cn(
+            "border px-1 text-[8px] tracking-wider",
+            isException
+              ? "border-primary bg-primary/10 text-primary"
+              : "border-foreground/40 bg-secondary text-foreground",
+          )}
+        >
+          {isException ? "SIT-IN" : "CORE"}
         </span>
       </div>
-      <div className="font-grotesque font-bold text-sm text-foreground leading-tight">
-        {schedule.subjects?.name ?? "—"}
+
+      <div className="font-grotesque text-sm leading-tight font-bold text-foreground">
+        {schedule.subjects?.name ?? "Untitled subject"}
       </div>
-      <div className="text-[11px] italic text-zinc-700 font-press-serif mt-0.5">
-        {schedule.personnel
-          ? `${schedule.personnel.first_name} ${schedule.personnel.last_name}`
-          : "—"}
+
+      <div className="font-press-serif text-[11px] italic text-muted-foreground">
+        {teacher}
       </div>
-      <div className="mt-2 text-[9px] font-teletype text-zinc-600 border-t border-zinc-300 pt-1 flex justify-between">
-        <span>{schedule.room ?? "—"}</span>
-        <span className="font-bold">{startHour}–{endHour}</span>
+
+      <div className="mt-auto flex items-center justify-between gap-1 border-t border-foreground/20 pt-1 font-teletype text-[9px] text-muted-foreground">
+        <span className="truncate">{schedule.room ?? "Room TBD"}</span>
+        <span className="shrink-0 font-bold text-foreground">
+          {startHour}–{endHour}
+        </span>
       </div>
+
+      {onDelete ? (
+        <button
+          type="button"
+          onClick={onDelete}
+          title="Remove this schedule slot"
+          className="absolute top-0.5 right-0.5 border border-destructive/40 bg-card px-1 font-teletype text-[9px] font-bold text-destructive opacity-40 transition-opacity hover:opacity-100"
+        >
+          ×
+        </button>
+      ) : null}
     </div>
   );
 }

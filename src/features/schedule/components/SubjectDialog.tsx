@@ -1,29 +1,23 @@
 "use client";
 
 import { useState } from "react";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import * as z from "zod/mini";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
+import { toast } from "sonner";
+import { BookOpen } from "lucide-react";
+
+import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import type { Subject } from "../types";
-
-const SubjectFormSchema = z.object({
-  id: z.optional(z.string()),
-  code: z.string().check(z.minLength(2, "Subject code is required")),
-  name: z.string().check(z.minLength(2, "Subject name is required")),
-  units: z.number(),
-});
+import { createSubjectAction, updateSubjectAction } from "../action";
+import {
+  DialogDocket,
+  Field,
+  FormSection,
+  ScheduleDialogBody,
+  ScheduleDialogContent,
+  ScheduleDialogFooter,
+  ScheduleDialogHeader,
+} from "./DialogFrame";
 
 interface SubjectDialogProps {
   subject?: Subject | null;
@@ -39,41 +33,59 @@ export default function SubjectDialog({
   onSuccess,
 }: SubjectDialogProps) {
   const [isPending, setIsPending] = useState(false);
+  const [code, setCode] = useState(subject?.code ?? "");
+  const [name, setName] = useState(subject?.name ?? "");
+  const [units, setUnits] = useState(String(subject?.units ?? 3));
   const isEdit = !!subject;
 
-  const form = useForm<z.infer<typeof SubjectFormSchema>>({
-    resolver: zodResolver(SubjectFormSchema),
-    defaultValues: {
-      code: subject?.code ?? "",
-      name: subject?.name ?? "",
-      units: subject?.units ?? 3,
-      ...(isEdit ? { id: subject.id } : {}),
-    },
-  });
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
 
-  const onSubmit = async (data: z.infer<typeof SubjectFormSchema>) => {
+    const trimmedCode = code.trim().toUpperCase();
+    const trimmedName = name.trim();
+    const parsedUnits = Number.parseInt(units, 10);
+
+    if (trimmedCode.length < 2) {
+      toast.error("Subject code is required");
+      return;
+    }
+    if (trimmedName.length < 2) {
+      toast.error("Subject name is required");
+      return;
+    }
+    if (!Number.isFinite(parsedUnits) || parsedUnits <= 0) {
+      toast.error("Units must be a positive number");
+      return;
+    }
+
     setIsPending(true);
     try {
-      if (isEdit) {
-        const { updateSubjectAction } = await import("../action/index");
-        const result = await updateSubjectAction({
-          id: data.id ?? "",
-          code: data.code,
-          name: data.name,
-          units: data.units,
+      const result =
+        isEdit && subject
+          ? await updateSubjectAction({
+              id: subject.id,
+              code: trimmedCode,
+              name: trimmedName,
+              units: parsedUnits,
+            })
+          : await createSubjectAction({
+              code: trimmedCode,
+              name: trimmedName,
+              units: parsedUnits,
+            });
+
+      if (!result.success) {
+        toast.error("Could not save subject", {
+          description: result.message,
         });
-        if (result.success) {
-          onSuccess();
-          onOpenChange(false);
-        }
-      } else {
-        const { createSubjectAction } = await import("../action/index");
-        const result = await createSubjectAction(data);
-        if (result.success) {
-          onSuccess();
-          onOpenChange(false);
-        }
+        return;
       }
+
+      toast.success(isEdit ? "Subject updated" : "Subject added to catalog", {
+        description: `${trimmedCode} — ${trimmedName} (${parsedUnits} units)`,
+      });
+      onSuccess();
+      onOpenChange(false);
     } finally {
       setIsPending(false);
     }
@@ -81,77 +93,98 @@ export default function SubjectDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogTrigger asChild>
-        <Button variant="outline" size="sm">
-          {isEdit ? "Edit Subject" : "Create Subject"}
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{isEdit ? "Edit Subject" : "Create Subject"}</DialogTitle>
-          <DialogDescription>
-            {isEdit
-              ? `Update the subject ${subject?.code ?? ""}.`
-              : "Add a new subject to the catalog."}
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="code">Subject Code</Label>
-            <Input
-              id="code"
-              {...form.register("code")}
-              placeholder="e.g. AT-101"
-              disabled={isEdit}
+      <ScheduleDialogContent className="sm:max-w-140">
+        <ScheduleDialogHeader
+          icon={BookOpen}
+          eyebrow={isEdit ? "Catalog Revision" : "Registrar Form 2"}
+          title={isEdit ? "Amend Subject Record" : "Register New Subject"}
+          description={
+            isEdit
+              ? `Revise the catalog entry for ${subject?.code ?? "this subject"}.`
+              : "Add a subject to the college catalog before assigning it to a class."
+          }
+          meta="College catalog"
+        />
+
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+          <ScheduleDialogBody className="space-y-6">
+            <FormSection index="1" title="Catalog Entry">
+              <div className="grid gap-3 sm:grid-cols-3">
+                <Field
+                  label="Code"
+                  htmlFor="subject-code"
+                  hint="Short catalog key."
+                >
+                  <Input
+                    id="subject-code"
+                    value={code}
+                    onChange={(event) => setCode(event.target.value)}
+                    placeholder="AT-101"
+                    className="uppercase"
+                    autoComplete="off"
+                  />
+                </Field>
+
+                <Field
+                  label="Subject Name"
+                  htmlFor="subject-name"
+                  className="sm:col-span-2"
+                >
+                  <Input
+                    id="subject-name"
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                    placeholder="Thermodynamics & Machine Tooling"
+                  />
+                </Field>
+              </div>
+
+              <Field
+                label="Credit Units"
+                htmlFor="subject-units"
+                hint="Lecture or laboratory units carried by this subject."
+              >
+                <Input
+                  id="subject-units"
+                  type="number"
+                  min={1}
+                  max={12}
+                  value={units}
+                  onChange={(event) => setUnits(event.target.value)}
+                  className="w-28"
+                />
+              </Field>
+            </FormSection>
+
+            <DialogDocket
+              rows={[
+                { label: "Code", value: code.trim().toUpperCase() || "—" },
+                { label: "Units", value: units || "—" },
+                { label: "Name", value: name.trim() || "Not set" },
+              ]}
+              footer={
+                isEdit
+                  ? `Revising ${subject?.code ?? "this subject"} in the catalog`
+                  : "New catalog entry · available for class assignment immediately"
+              }
             />
-            {form.formState.errors.code && (
-              <p className="text-xs font-semibold text-destructive">
-                {form.formState.errors.code.message}
-              </p>
-            )}
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="name">Subject Name</Label>
-            <Input
-              id="name"
-              {...form.register("name")}
-              placeholder="e.g. Thermodynamics & Machine Tooling"
-            />
-            {form.formState.errors.name && (
-              <p className="text-xs font-semibold text-destructive">
-                {form.formState.errors.name.message}
-              </p>
-            )}
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="units">Units</Label>
-            <Input
-              id="units"
-              type="number"
-              {...form.register("units")}
-              placeholder="3"
-            />
-          </div>
-          {isEdit && (
-            <div className="space-y-2">
-              <Label htmlFor="id">Subject ID</Label>
-              <Input id="id" defaultValue={subject?.id ?? ""} readOnly />
-            </div>
-          )}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+          </ScheduleDialogBody>
+
+          <ScheduleDialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={isPending}
+            >
               Cancel
             </Button>
-            <Button
-              type="submit"
-              disabled={isPending}
-              className="bg-primary hover:bg-primary/90"
-            >
-              {isPending ? "Saving…" : isEdit ? "Save Changes" : "Create Subject"}
+            <Button type="submit" disabled={isPending}>
+              {isPending ? "Saving…" : isEdit ? "Save Subject" : "Add Subject"}
             </Button>
-          </DialogFooter>
+          </ScheduleDialogFooter>
         </form>
-      </DialogContent>
+      </ScheduleDialogContent>
     </Dialog>
   );
 }

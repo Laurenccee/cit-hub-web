@@ -1,89 +1,144 @@
 "use client";
 
-import { cn } from "@/lib/utils";
-import { DAYS_OF_WEEK } from "../types";
+import { DAYS_OF_WEEK, type ClassSchedule } from "../types";
 import ScheduleCell from "./ScheduleCell";
 
 interface ScheduleMatrixProps {
-  /** All schedules grouped: keyed by (day_of_week, start_time). */
-  schedules: ClassScheduleMap;
-  /** Time periods as strings like "08:00", "09:00", etc. */
+  schedules: ClassSchedule[];
   timeSlots: string[];
-  /** The day columns to render. Defaults to Mon–Fri. */
-  days?: string[];
+  /** Day columns to render. Defaults to Mon–Fri. */
+  days?: Array<{ value: string; label: string }>;
+  isAdmin?: boolean;
+  onDelete?: (schedule: ClassSchedule) => void;
+  emptyLabel?: string;
 }
 
-interface ClassScheduleMap {
-  [key: string]: import("../types").ClassSchedule | null;
-}
-
-const DEFAULT_DAYS = DAYS_OF_WEEK.map((d) => d.value);
+const DEFAULT_DAYS = DAYS_OF_WEEK.map((day) => ({
+  value: day.value as string,
+  label: day.label,
+}));
 
 export default function ScheduleMatrix({
   schedules,
   timeSlots,
   days = DEFAULT_DAYS,
+  isAdmin = false,
+  onDelete,
+  emptyLabel = "No class scheduled",
 }: ScheduleMatrixProps) {
+  const findStartingAt = (day: string, time: string) =>
+    schedules.find(
+      (row) => row.day_of_week === day && row.start_time.slice(0, 5) === time,
+    );
+
+  const findSpanning = (day: string, time: string) =>
+    schedules.find((row) => {
+      if (row.day_of_week !== day) return false;
+      const start = row.start_time.slice(0, 5);
+      const end = row.end_time.slice(0, 5);
+      return start < time && end > time;
+    });
+
   return (
-    <div className="overflow-x-auto border-4 border-foreground bg-card shadow-[6px_6px_0px_#111111]">
-      <table className="w-full border-collapse text-left font-serif">
+    <div className="overflow-x-auto border-4 border-foreground bg-card press-shadow-heavy">
+      <table className="w-full border-collapse text-left">
         <thead>
-          <tr className="bg-[#E3E1D7] text-foreground border-b-4 border-foreground font-teletype tracking-wider text-xs sm:text-base uppercase text-center">
+          <tr className="border-b-4 border-foreground bg-secondary font-teletype text-xs tracking-wider uppercase sm:text-sm">
             <th
-              className={cn(
-                "py-2.5 px-3 border-r-2 border-foreground w-28 font-bold",
-              )}
+              className="w-28 border-r-2 border-foreground px-3 py-2.5 text-center font-bold sm:w-32"
               scope="col"
             >
-              HOURS / SLUG
+              Period / Hour
             </th>
             {days.map((day) => (
               <th
-                key={day}
-                className="py-2.5 px-3 border-r-2 border-foreground w-[18%] font-bold"
+                key={day.value}
+                className="border-r-2 border-foreground px-3 py-2.5 text-center font-bold last:border-r-0"
                 scope="col"
               >
-                {day}
+                {day.label}
               </th>
             ))}
           </tr>
         </thead>
         <tbody className="divide-y-2 divide-foreground text-xs">
-          {timeSlots.map((timeSlot, rowIndex) => {
-            const startHour = timeSlot;
-            const endHour = (
-              parseInt(timeSlot.slice(0, 2), 10) + 1
-            ).toString().padStart(2, "0") + timeSlot.slice(2);
-            const periodLabel =
-              rowIndex === 0
-                ? "PERIOD I"
-                : rowIndex === 1
-                  ? "PERIOD II"
-                  : rowIndex === 2
-                    ? "PERIOD III"
-                    : rowIndex === 3
-                      ? "PERIOD IV"
-                      : rowIndex === 4
-                        ? "PERIOD V"
-                        : rowIndex === 5
-                          ? "PERIOD VI"
-                          : rowIndex === 6
-                            ? "PERIOD VII"
-                            : `PERIOD ${rowIndex + 1}`;
+          {timeSlots.map((time, index) => {
+            const nextHour = `${String(
+              parseInt(time.slice(0, 2), 10) + 1,
+            ).padStart(2, "0")}:00`;
+            const isRecess = time === "12:00";
+
+            if (isRecess) {
+              return (
+                <tr key={time} className="border-b border-foreground">
+                  <td className="border-r-2 border-foreground bg-secondary px-2 py-2 text-center font-teletype font-bold text-foreground">
+                    12:00 – 13:00
+                    <span className="block text-[9px] font-normal text-muted-foreground">
+                      RECESS
+                    </span>
+                  </td>
+                  <td
+                    colSpan={days.length}
+                    className="bg-secondary/40 px-3 py-2 text-center font-press-serif text-xs italic text-muted-foreground"
+                  >
+                    Noon recess — no lecture or laboratory periods are scheduled.
+                  </td>
+                </tr>
+              );
+            }
 
             return (
-              <tr key={timeSlot} className="border-b border-foreground">
-                <td className="p-2 border-r-2 border-foreground font-teletype font-bold text-center bg-[#ECEAE0] text-zinc-800">
-                  {startHour} – {endHour}
-                  <span className="block text-[9px] text-zinc-500 font-normal">
-                    {periodLabel}
+              <tr key={time} className="border-b border-foreground">
+                <td className="w-28 border-r-2 border-foreground bg-secondary/80 px-2 py-2 text-center font-teletype font-bold text-foreground sm:w-32">
+                  {time} – {nextHour}
+                  <span className="block text-[10px] font-normal text-muted-foreground">
+                    PERIOD {index + 1}
                   </span>
                 </td>
                 {days.map((day) => {
-                  const key = `${day}|${timeSlot}`;
+                  const matched = findStartingAt(day.value, time);
+                  if (matched) {
+                    return (
+                      <td key={day.value} className="align-top">
+                        <ScheduleCell
+                          schedule={matched}
+                          isOverride={matched.isRetake}
+                          onDelete={
+                            isAdmin && onDelete
+                              ? () => onDelete(matched)
+                              : undefined
+                          }
+                        />
+                      </td>
+                    );
+                  }
+
+                  const spanning = findSpanning(day.value, time);
+                  if (spanning) {
+                    return (
+                      <td
+                        key={day.value}
+                        className="border-r-2 border-foreground/20 bg-primary/5 px-2 py-2 text-center align-middle font-teletype text-[10px] text-primary last:border-r-0"
+                      >
+                        <span className="block font-bold uppercase tracking-wider">
+                          ↳ {spanning.subjects?.code ?? "Class"} continues
+                        </span>
+                        <span className="text-[9px] text-muted-foreground">
+                          {spanning.start_time.slice(0, 5)}–
+                          {spanning.end_time.slice(0, 5)}
+                        </span>
+                      </td>
+                    );
+                  }
+
                   return (
-                    <td key={day}>
-                      <ScheduleCell schedule={schedules[key]} />
+                    <td
+                      key={day.value}
+                      className="border-r-2 border-foreground/20 align-top last:border-r-0"
+                    >
+                      <div className="flex h-full min-h-14 items-center justify-center bg-secondary/20 px-2 py-2 text-center font-teletype text-[10px] italic text-muted-foreground">
+                        {emptyLabel}
+                      </div>
                     </td>
                   );
                 })}

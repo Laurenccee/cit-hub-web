@@ -7,37 +7,99 @@ export interface Subject {
   updated_at?: string;
 }
 
-export interface ClassSchedule {
+export interface CourseRef {
+  id: string;
+  code: string;
+  name: string;
+}
+
+export interface MajorRef {
+  id: string;
+  code: string;
+  name: string;
+}
+
+export interface PersonRef {
+  first_name: string;
+  last_name: string;
+}
+
+/** A class cohort: every student sharing course + major + year + section. */
+export interface ClassSection {
   id: string;
   course_id?: string | null;
+  major_id?: string | null;
   year_level: string;
   section: string;
-  major_id?: string | null;
+  adviser_id?: string | null;
+  academic_year: string;
+  created_at?: string;
+  updated_at?: string;
+  courses?: CourseRef | null;
+  majors?: MajorRef | null;
+  /** Adviser name joined in code from `personnel`. */
+  adviser?: PersonRef | null;
+  /** Derived counts for the desk. */
+  subject_count?: number;
+  student_count?: number;
+}
+
+/**
+ * A flattened `class_subject_assignments` row.
+ *
+ * The database is normalised (the cohort lives on `class_sections`), but the
+ * timetable only ever needs one shape, so reads flatten the section identity
+ * onto the assignment. `id` is the assignment id.
+ */
+export interface ClassSchedule {
+  id: string;
+  class_section_id: string;
   subject_id: string;
-  instructor_id?: string | null;
+  teacher_id?: string | null;
   day_of_week: string;
   start_time: string;
   end_time: string;
   room?: string | null;
+  /** Denormalised from the owning class section. */
   academic_year: string;
+  course_id?: string | null;
+  major_id?: string | null;
+  year_level: string;
+  section: string;
   created_at?: string;
   updated_at?: string;
   /** Embedded subject. */
   subjects?: Subject | null;
-  /** Embedded instructor personnel record. */
-  personnel?: { first_name: string; last_name: string } | null;
+  /** Teacher name joined in code from `personnel`. */
+  personnel?: PersonRef | null;
+  courses?: CourseRef | null;
+  majors?: MajorRef | null;
+  /** True when the row was attached to this student as an exception. */
+  isRetake?: boolean;
 }
 
-export interface StudentSubjectOverride {
+export type EnrollmentType = "sit_in" | "added" | "dropped";
+
+export interface StudentSubjectEnrollment {
   id: string;
   student_id: string;
   subject_id: string;
-  class_schedule_id?: string | null;
+  class_section_id?: string | null;
+  enrollment_type: EnrollmentType;
   academic_year: string;
   is_active: boolean;
   created_at?: string;
   updated_at?: string;
   subjects?: Subject | null;
+  students?: {
+    id: string;
+    student_id?: string | null;
+    first_name: string;
+    last_name: string;
+    year_level?: string | null;
+    section?: string | null;
+  } | null;
+  class_sections?: ClassSection | null;
 }
 
 /** A single day's schedule view: all classes for one day of the week. */
@@ -46,18 +108,20 @@ export interface DaySchedule {
   classes: ClassSchedule[];
 }
 
-/** A student's personal timetable: class schedule + per-subject overrides. */
+/** A student's personal timetable: class load plus their exceptions. */
 export interface StudentTimetable {
   classSchedule: ClassSchedule[];
-  overrides: StudentSubjectOverride[];
+  enrollments: StudentSubjectEnrollment[];
 }
 
-/** Filter values for the public class schedule view. */
+/** Filter values for the class timetable views. */
 export interface ScheduleFilters {
+  classSectionId?: string | null;
   courseId?: string | null;
   yearLevel?: string | null;
   section?: string | null;
   majorId?: string | null;
+  teacherId?: string | null;
   academicYear: string;
 }
 
@@ -100,14 +164,18 @@ export interface StudentOption {
   first_name: string;
   last_name: string;
   course?: string | null;
+  course_id?: string | null;
+  major_id?: string | null;
   year_level?: string | null;
   section?: string | null;
 }
 
-export interface ClassScheduleOption {
+export interface ClassSectionOption {
   id: string;
-  subject_id: string;
-  day_of_week: string;
-  start_time: string;
-  end_time: string;
+  label: string;
+  course_id?: string | null;
+  major_id?: string | null;
+  year_level: string;
+  section: string;
+  academic_year: string;
 }
