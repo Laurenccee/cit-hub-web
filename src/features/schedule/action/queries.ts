@@ -12,11 +12,13 @@ import type {
   StudentSubjectEnrollment,
   StudentTimetable,
   Subject,
+  SubjectType,
 } from "../types";
 
 type Client = Awaited<ReturnType<typeof createClient>>;
 
-const SUBJECT_SELECT = "id, code, name, units, created_at, updated_at";
+const SUBJECT_SELECT =
+  "id, code, name, units, created_at, updated_at";
 
 const SECTION_SELECT = `
   id,
@@ -40,6 +42,7 @@ const ASSIGNMENT_SELECT = `
   day_of_week,
   start_time,
   end_time,
+  subject_type,
   room,
   created_at,
   updated_at,
@@ -90,6 +93,7 @@ interface AssignmentRow {
   day_of_week: string;
   start_time: string;
   end_time: string;
+  subject_type: SubjectType;
   room: string | null;
   created_at?: string;
   updated_at?: string;
@@ -131,6 +135,7 @@ function toSchedule(
     day_of_week: row.day_of_week,
     start_time: row.start_time,
     end_time: row.end_time,
+    subject_type: row.subject_type,
     room: row.room,
     academic_year: section?.academic_year ?? "",
     course_id: section?.course_id ?? null,
@@ -286,7 +291,28 @@ export async function resolveClassSectionId(
     return null;
   }
 
-  return data?.id ?? null;
+  if (data?.id) return data.id;
+
+  // Fallback: if student has a major specified but the class section is general
+  // (major_id is null), match against the general cohort.
+  if (student.major_id) {
+    let fallback = supabase
+      .from("class_sections")
+      .select("id")
+      .eq("academic_year", academicYear)
+      .eq("year_level", student.year_level)
+      .eq("section", student.section)
+      .is("major_id", null);
+
+    fallback = student.course_id
+      ? fallback.eq("course_id", student.course_id)
+      : fallback.is("course_id", null);
+
+    const { data: fallbackData } = await fallback.limit(1).maybeSingle();
+    if (fallbackData?.id) return fallbackData.id;
+  }
+
+  return null;
 }
 
 /** All class sections for a term, with adviser names and derived counts. */
@@ -615,7 +641,7 @@ export async function getFacultyOptions(): Promise<QueryResult<FacultyOption[]>>
   const { data: profiles, error: profilesError } = await supabase
     .from("profiles")
     .select("id")
-    .eq("role_id", 1)
+    .in("role_id", [0, 1])
     .order("id", { ascending: true });
 
   if (profilesError) {

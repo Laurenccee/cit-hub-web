@@ -6,8 +6,8 @@ import { UserPlus } from "lucide-react";
 
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Select } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
+import Combobox from "@/components/shared/forms/Combobox";
 import type {
   ClassSectionOption,
   EnrollmentType,
@@ -15,6 +15,7 @@ import type {
   StudentSubjectEnrollment,
   Subject,
 } from "../types";
+import { formatUnits } from "../types";
 import {
   createStudentEnrollmentAction,
   updateStudentEnrollmentAction,
@@ -202,22 +203,25 @@ export default function StudentEnrollmentDialog({
                     : undefined
                 }
               >
-                <Select
+                <Combobox
                   id="enrollment-student"
                   value={studentId}
-                  onChange={(event) => setStudentId(event.target.value)}
-                  required
-                >
-                  <option value="">— Select Student —</option>
-                  {students.map((student) => (
-                    <option key={student.id} value={student.id}>
-                      {student.last_name}, {student.first_name}
-                      {student.student_id ? ` (#${student.student_id})` : ""} —{" "}
-                      {student.course ?? "No course"}{" "}
-                      {student.year_level ?? ""} Sec {student.section ?? "—"}
-                    </option>
-                  ))}
-                </Select>
+                  onValueChange={setStudentId}
+                  placeholder="— Select Student —"
+                  searchPlaceholder="Search students…"
+                  options={[
+                    { value: "", label: "— Select Student —" },
+                    ...students.map((student) => ({
+                      value: student.id,
+                      label: `${student.last_name}, ${student.first_name}${
+                        student.student_id ? ` (#${student.student_id})` : ""
+                      }`,
+                      hint: `${student.course ?? "No course"} ${
+                        student.year_level ?? ""
+                      } · Sec ${student.section ?? "—"}`,
+                    })),
+                  ]}
+                />
               </Field>
             </FormSection>
 
@@ -226,19 +230,21 @@ export default function StudentEnrollmentDialog({
             <FormSection index="2" title="Subject & Class">
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Subject" htmlFor="enrollment-subject">
-                  <Select
+                  <Combobox
                     id="enrollment-subject"
                     value={subjectId}
-                    onChange={(event) => setSubjectId(event.target.value)}
-                    required
-                  >
-                    <option value="">— Select Subject —</option>
-                    {subjects.map((subject) => (
-                      <option key={subject.id} value={subject.id}>
-                        {subject.code} — {subject.name} ({subject.units} units)
-                      </option>
-                    ))}
-                  </Select>
+                    onValueChange={setSubjectId}
+                    placeholder="— Select Subject —"
+                    searchPlaceholder="Search subjects…"
+                    options={[
+                      { value: "", label: "— Select Subject —" },
+                      ...subjects.map((subject) => ({
+                        value: subject.id,
+                        label: `${subject.code} — ${subject.name}`,
+                        hint: `${formatUnits(subject.units)} units`,
+                      })),
+                    ]}
+                  />
                 </Field>
 
                 <Field
@@ -251,23 +257,31 @@ export default function StudentEnrollmentDialog({
                       : "The student's timetable picks up this section's scheduled slots."
                   }
                 >
-                  <Select
+                  <Combobox
                     id="enrollment-section"
                     value={classSectionId}
-                    onChange={(event) => setClassSectionId(event.target.value)}
+                    onValueChange={setClassSectionId}
                     disabled={enrollmentType === "dropped"}
-                  >
-                    <option value="">
-                      {enrollmentType === "dropped"
+                    placeholder={
+                      enrollmentType === "dropped"
                         ? "— Student's own class is used —"
-                        : "— Select Class Section —"}
-                    </option>
-                    {classSections.map((section) => (
-                      <option key={section.id} value={section.id}>
-                        {section.label}
-                      </option>
-                    ))}
-                  </Select>
+                        : "— Select Class Section —"
+                    }
+                    searchPlaceholder="Search class sections…"
+                    options={[
+                      {
+                        value: "",
+                        label:
+                          enrollmentType === "dropped"
+                            ? "— Student's own class is used —"
+                            : "— Select Class Section —",
+                      },
+                      ...classSections.map((section) => ({
+                        value: section.id,
+                        label: section.label,
+                      })),
+                    ]}
+                  />
                 </Field>
               </div>
             </FormSection>
@@ -280,19 +294,19 @@ export default function StudentEnrollmentDialog({
                 htmlFor="enrollment-type"
                 hint={typeOption?.hint}
               >
-                <Select
+                <Combobox
                   id="enrollment-type"
                   value={enrollmentType}
-                  onChange={(event) =>
-                    setEnrollmentType(event.target.value as EnrollmentType)
+                  onValueChange={(next) =>
+                    setEnrollmentType(next as EnrollmentType)
                   }
-                >
-                  {ENROLLMENT_TYPE_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </Select>
+                  searchPlaceholder="Search exception types…"
+                  options={ENROLLMENT_TYPE_OPTIONS.map((option) => ({
+                    value: option.value,
+                    label: option.label,
+                    hint: option.hint,
+                  }))}
+                />
               </Field>
             </FormSection>
 

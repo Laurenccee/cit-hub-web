@@ -1,6 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import type { ActionResult } from '@/types/action';
 import { ROUTES } from '@/utils/constants/routes';
@@ -92,15 +93,26 @@ export async function resetPasswordAction(values: ResetPasswordData): Promise<Ac
             return { success: false, message: 'Unable to reset password. Please try again.' };
         }
 
-        if (authData?.user) {
-            const { error: profileError } = await supabase
-                .from('profiles')
-                .update({ change_password: false })
-                .eq('id', authData.user.id);
+        if (!authData.user) {
+            return { success: false, message: 'Unable to verify password update. Please try again.' };
+        }
 
-            if (profileError) {
-                console.error('Failed to update profile flag:', profileError.message);
-            }
+        const { data: updatedProfile, error: profileError } = await createAdminClient()
+            .from('profiles')
+            .update({ change_password: false })
+            .eq('id', authData.user.id)
+            .select('id')
+            .maybeSingle();
+
+        if (profileError || !updatedProfile) {
+            console.error(
+                'Failed to update profile flag:',
+                profileError?.message ?? 'Profile not found.',
+            );
+            return {
+                success: false,
+                message: 'Password updated, but account setup could not be completed. Please try again.',
+            };
         }
 
         revalidatePath(ROUTES.HOME);

@@ -6,6 +6,8 @@ import { revalidatePath } from 'next/cache';
 import { ROUTES } from '@/utils/constants/routes';
 import { DEFAULT_TEMP_PASSWORD } from '@/utils/constants/auth';
 import { getErrorMessage } from '@/utils/errors';
+import { getAuthorizedUser } from '@/actions';
+import { ROLES } from '@/utils/constants/roles';
 import type { ActionResult } from '@/types/action';
 
 export type RegisterUserConfig = {
@@ -91,6 +93,17 @@ export async function registerUserWithRole({
   revalidatePath: revalidatePaths,
   failureCleanup = 'user',
 }: RegisterUserConfig): Promise<ActionResult> {
+  const allowedRoles =
+    roleId === ROLES.STUDENT
+      ? [ROLES.ADMIN, ROLES.PIONEER]
+      : roleId === ROLES.FACULTY
+        ? [ROLES.ADMIN, ROLES.FACULTY]
+        : null;
+
+  if (!allowedRoles || !(await getAuthorizedUser(allowedRoles))) {
+    return { success: false, message: 'Unauthorized.' };
+  }
+
   const supabaseAdmin = createAdminClient();
 
   try {

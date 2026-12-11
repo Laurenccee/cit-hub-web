@@ -117,26 +117,26 @@ export default function RegistrarDeskCard({
   ];
 
   return (
-    <section className="space-y-3 border-2 border-foreground bg-card p-4 press-shadow sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section className="space-y-2 border-2 border-foreground bg-card p-3 press-shadow sm:p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <span className="w-fit bg-foreground px-2 py-0.5 font-teletype text-[10px] font-bold tracking-wider text-background uppercase">
+          <span className="w-fit bg-foreground px-2 py-0.5 font-teletype text-[9px] font-bold tracking-wider text-background uppercase">
             Registrar Controls
           </span>
-          <h3 className="mt-1 font-grotesque text-lg font-bold tracking-tight text-foreground uppercase">
+          <h3 className="mt-0.5 font-grotesque text-base font-bold tracking-tight text-foreground uppercase">
             Class, subject & student exception desk
           </h3>
         </div>
         <Badge
           variant="default"
           size="sm"
-          className="font-teletype text-[9px] font-bold uppercase"
+          className="font-teletype text-[8px] font-bold uppercase"
         >
           Admin access
         </Badge>
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-1 sm:grid-cols-2 xl:grid-cols-4">
         {steps.map((entry) => (
           <Button
             key={entry.key}
@@ -146,7 +146,7 @@ export default function RegistrarDeskCard({
             disabled={entry.disabled}
             aria-current={entry.isNext ? "step" : undefined}
             className={cn(
-              "h-auto w-full items-start justify-start gap-2.5 border-2 border-foreground px-2.5 py-2.5 text-left whitespace-normal",
+              "h-auto w-full items-start justify-start gap-2 border-2 border-foreground px-2 py-2 text-left whitespace-normal",
               entry.isNext
                 ? "bg-primary text-primary-foreground hover:bg-primary/90 disabled:bg-secondary disabled:text-muted-foreground"
                 : "bg-card text-foreground hover:bg-secondary",
@@ -154,7 +154,7 @@ export default function RegistrarDeskCard({
           >
             <span
               className={cn(
-                "mt-0.5 flex size-6 shrink-0 items-center justify-center border-2 font-teletype text-2xs font-bold",
+                "mt-0.5 flex size-5 shrink-0 items-center justify-center border-2 font-teletype text-[9px] font-bold",
                 entry.isNext
                   ? "border-primary-foreground/60 bg-primary-foreground/15 text-primary-foreground"
                   : "border-foreground bg-secondary text-primary",
@@ -163,19 +163,19 @@ export default function RegistrarDeskCard({
               {entry.step}
             </span>
             <span className="min-w-0">
-              <span className="flex flex-wrap items-center gap-1.5">
-                <span className="font-teletype text-2xs font-bold tracking-widest uppercase">
+              <span className="flex flex-wrap items-center gap-1">
+                <span className="font-teletype text-[9px] font-bold tracking-widest uppercase">
                   {entry.label}
                 </span>
                 {entry.isNext ? (
-                  <span className="border border-primary-foreground/60 px-1 font-teletype text-[9px] font-bold tracking-widest uppercase">
+                  <span className="border border-primary-foreground/60 px-1 font-teletype text-[8px] font-bold tracking-widest uppercase">
                     Next
                   </span>
                 ) : null}
               </span>
               <span
                 className={cn(
-                  "mt-1 block font-press-serif text-2xs normal-case italic leading-snug",
+                  "mt-0.5 block font-press-serif text-[9px] normal-case italic leading-snug",
                   entry.isNext
                     ? "text-primary-foreground/85"
                     : "text-muted-foreground",
@@ -188,7 +188,7 @@ export default function RegistrarDeskCard({
         ))}
       </div>
 
-      <p className="border-t border-dashed border-foreground/30 pt-2 font-press-serif text-[11px] italic text-muted-foreground">
+      <p className="border-t border-dashed border-foreground/30 pt-1.5 font-press-serif text-[9px] italic text-muted-foreground">
         {nextStep === "section"
           ? "Start at step 1. A class section is the cohort that every subject, timetable slot, and student exception hangs from."
           : nextStep === "subject"

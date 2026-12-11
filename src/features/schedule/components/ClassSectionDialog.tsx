@@ -7,8 +7,8 @@ import { Building2 } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
+import Combobox from "@/components/shared/forms/Combobox";
 import type {
   ClassSection,
   CourseOption,
@@ -150,18 +150,20 @@ export default function ClassSectionDialog({
                   htmlFor="section-course"
                   hint="Leave blank for a general class with no program."
                 >
-                  <Select
+                  <Combobox
                     id="section-course"
                     value={courseId}
-                    onChange={(event) => setCourseId(event.target.value)}
-                  >
-                    <option value="">— No Course —</option>
-                    {courses.map((option) => (
-                      <option key={option.id} value={option.id}>
-                        {option.code} — {option.name}
-                      </option>
-                    ))}
-                  </Select>
+                    onValueChange={setCourseId}
+                    placeholder="— No Course —"
+                    searchPlaceholder="Search degree programs…"
+                    options={[
+                      { value: "", label: "— No Course —" },
+                      ...courses.map((option) => ({
+                        value: option.id,
+                        label: `${option.code} — ${option.name}`,
+                      })),
+                    ]}
+                  />
                 </Field>
 
                 <Field
@@ -169,32 +171,33 @@ export default function ClassSectionDialog({
                   htmlFor="section-major"
                   hint="Blank for a program without major tracks."
                 >
-                  <Select
+                  <Combobox
                     id="section-major"
                     value={majorId}
-                    onChange={(event) => setMajorId(event.target.value)}
-                  >
-                    <option value="">— No Major —</option>
-                    {majors.map((option) => (
-                      <option key={option.id} value={option.id}>
-                        {option.code} — {option.name}
-                      </option>
-                    ))}
-                  </Select>
+                    onValueChange={setMajorId}
+                    placeholder="— No Major —"
+                    searchPlaceholder="Search majors…"
+                    options={[
+                      { value: "", label: "— No Major —" },
+                      ...majors.map((option) => ({
+                        value: option.id,
+                        label: `${option.code} — ${option.name}`,
+                      })),
+                    ]}
+                  />
                 </Field>
 
                 <Field label="Year Level" htmlFor="section-year">
-                  <Select
+                  <Combobox
                     id="section-year"
                     value={yearLevel}
-                    onChange={(event) => setYearLevel(event.target.value)}
-                  >
-                    {YEAR_LEVELS.map((year) => (
-                      <option key={year} value={year}>
-                        {year}
-                      </option>
-                    ))}
-                  </Select>
+                    onValueChange={setYearLevel}
+                    searchPlaceholder="Search year levels…"
+                    options={YEAR_LEVELS.map((year) => ({
+                      value: year,
+                      label: year,
+                    }))}
+                  />
                 </Field>
 
                 <Field label="Section" htmlFor="section-name">
@@ -231,19 +234,23 @@ export default function ClassSectionDialog({
               title="Class Adviser"
               hint="Optional faculty member who owns this class record."
             >
-              <Select
+              <Combobox
                 id="section-adviser"
                 value={adviserId}
-                onChange={(event) => setAdviserId(event.target.value)}
-              >
-                <option value="">— No Adviser Assigned —</option>
-                {faculty.map((person) => (
-                  <option key={person.id} value={person.id}>
-                    {person.first_name} {person.last_name}
-                    {person.employee_id ? ` (EMP #${person.employee_id})` : ""}
-                  </option>
-                ))}
-              </Select>
+                onValueChange={setAdviserId}
+                placeholder="— No Adviser Assigned —"
+                searchPlaceholder="Search faculty…"
+                options={[
+                  { value: "", label: "— No Adviser Assigned —" },
+                  ...faculty.map((person) => ({
+                    value: person.id,
+                    label: `${person.first_name} ${person.last_name}`,
+                    hint: person.employee_id
+                      ? `EMP #${person.employee_id}`
+                      : undefined,
+                  })),
+                ]}
+              />
             </FormSection>
 
             <DialogDocket

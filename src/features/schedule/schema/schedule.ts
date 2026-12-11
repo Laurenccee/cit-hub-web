@@ -1,7 +1,12 @@
 import * as z from "zod/mini";
-import { DAYS_OF_WEEK } from "../types";
+import { DAYS_OF_WEEK, SUBJECT_TYPES } from "../types";
 
 export const DAY_VALUES = DAYS_OF_WEEK.map((d) => d.value) as [
+  string,
+  ...string[],
+];
+
+export const SUBJECT_TYPE_VALUES = SUBJECT_TYPES.map((t) => t.value) as [
   string,
   ...string[],
 ];
@@ -27,7 +32,7 @@ const optionalId = z.union([z.optional(z.string()), z.literal("")]);
 export const CreateSubjectSchema = z.object({
   code: z.string().check(z.minLength(2, "Subject code is required")),
   name: z.string().check(z.minLength(2, "Subject name is required")),
-  units: z.number(),
+  units: z.number().check(z.positive("Units must be greater than zero")),
 });
 
 export const UpdateSubjectSchema = z.extend(CreateSubjectSchema, {
@@ -41,6 +46,10 @@ export const ScheduleMeetingSlotSchema = z.object({
   }),
   startTime: z.string().check(z.minLength(1, "Start time is required")),
   endTime: z.string().check(z.minLength(1, "End time is required")),
+  subjectType: z.enum(SUBJECT_TYPE_VALUES, {
+    message: "Please select lecture or laboratory",
+  }),
+  room: z.optional(z.string()),
 });
 
 /** ── Class sections ─────────────────────────────────────────────────── */
@@ -78,12 +87,15 @@ export const UpdateSubjectAssignmentSchema = z.object({
   classSectionId: z.string().check(z.minLength(1, "Class section is required")),
   subjectId: z.string().check(z.minLength(1, "Subject is required")),
   teacherId: optionalId,
-  room: z.optional(z.string()),
   dayOfWeek: z.enum(DAY_VALUES, {
     message: "Please select a day",
   }),
   startTime: z.string().check(z.minLength(1, "Start time is required")),
   endTime: z.string().check(z.minLength(1, "End time is required")),
+  subjectType: z.enum(SUBJECT_TYPE_VALUES, {
+    message: "Please select lecture or laboratory",
+  }),
+  room: z.optional(z.string()),
 });
 
 /** ── Student subject enrollments ───────────────────────────────────── */

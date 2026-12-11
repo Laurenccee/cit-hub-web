@@ -34,7 +34,11 @@ export async function createSubjectAction(values: CreateSubjectData) {
     execute: async (data, ctx) => {
       const { data: inserted, error } = await ctx.supabase
         .from("subjects")
-        .insert({ code: data.code, name: data.name, units: data.units })
+        .insert({
+          code: data.code,
+          name: data.name,
+          units: data.units,
+        })
         .select("id")
         .single();
       return { error, extra: inserted ? { subjectId: inserted.id } : undefined };
@@ -52,11 +56,15 @@ export async function updateSubjectAction(values: UpdateSubjectData) {
     schema: UpdateSubjectSchema,
     authorize: getAuthorizedAdmin,
     execute: async (data, ctx) => {
-      const { id, ...updates } = data;
       const { error } = await ctx.supabase
         .from("subjects")
-        .update({ ...updates, updated_at: new Date().toISOString() })
-        .eq("id", id);
+        .update({
+          code: data.code,
+          name: data.name,
+          units: data.units,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", data.id);
       return { error };
     },
     revalidate: REVALIDATE,
@@ -179,7 +187,8 @@ export async function createSubjectAssignmentAction(
         day_of_week: slot.dayOfWeek,
         start_time: slot.startTime,
         end_time: slot.endTime,
-        room: data.room?.trim() || null,
+        subject_type: slot.subjectType,
+        room: slot.room?.trim() || null,
       }));
 
       const { data: inserted, error } = await ctx.supabase
@@ -218,6 +227,7 @@ export async function updateSubjectAssignmentAction(
           day_of_week: data.dayOfWeek,
           start_time: data.startTime,
           end_time: data.endTime,
+          subject_type: data.subjectType,
           room: data.room?.trim() || null,
           updated_at: new Date().toISOString(),
         })

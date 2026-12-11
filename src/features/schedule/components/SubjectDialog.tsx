@@ -7,7 +7,7 @@ import { BookOpen } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { Subject } from "../types";
+import { formatUnits, type Subject } from "../types";
 import { createSubjectAction, updateSubjectAction } from "../action";
 import {
   DialogDocket,
@@ -43,7 +43,8 @@ export default function SubjectDialog({
 
     const trimmedCode = code.trim().toUpperCase();
     const trimmedName = name.trim();
-    const parsedUnits = Number.parseInt(units, 10);
+    const parsedUnits =
+      Math.round(Number.parseFloat(units) * 100) / 100;
 
     if (trimmedCode.length < 2) {
       toast.error("Subject code is required");
@@ -54,7 +55,11 @@ export default function SubjectDialog({
       return;
     }
     if (!Number.isFinite(parsedUnits) || parsedUnits <= 0) {
-      toast.error("Units must be a positive number");
+      toast.error("Credit units must be a positive number");
+      return;
+    }
+    if (parsedUnits > 24) {
+      toast.error("Credit units cannot exceed 24");
       return;
     }
 
@@ -82,7 +87,9 @@ export default function SubjectDialog({
       }
 
       toast.success(isEdit ? "Subject updated" : "Subject added to catalog", {
-        description: `${trimmedCode} — ${trimmedName} (${parsedUnits} units)`,
+        description: `${trimmedCode} — ${trimmedName} (${formatUnits(
+          parsedUnits,
+        )} units)`,
       });
       onSuccess();
       onOpenChange(false);
@@ -142,16 +149,18 @@ export default function SubjectDialog({
               <Field
                 label="Credit Units"
                 htmlFor="subject-units"
-                hint="Lecture or laboratory units carried by this subject."
+                hint="Fractions are allowed — e.g. 4.25."
               >
                 <Input
                   id="subject-units"
                   type="number"
-                  min={1}
-                  max={12}
+                  inputMode="decimal"
+                  step={0.25}
+                  min={0.25}
+                  max={24}
                   value={units}
                   onChange={(event) => setUnits(event.target.value)}
-                  className="w-28"
+                  className="w-full"
                 />
               </Field>
             </FormSection>
@@ -159,7 +168,7 @@ export default function SubjectDialog({
             <DialogDocket
               rows={[
                 { label: "Code", value: code.trim().toUpperCase() || "—" },
-                { label: "Units", value: units || "—" },
+                { label: "Credits", value: units ? `${formatUnits(Number.parseFloat(units))} units` : "—" },
                 { label: "Name", value: name.trim() || "Not set" },
               ]}
               footer={

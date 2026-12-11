@@ -7,15 +7,15 @@ import { CalendarClock } from "lucide-react";
 import { Dialog } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
+import Combobox from "@/components/shared/forms/Combobox";
 import type {
   ClassSectionOption,
   ClassSchedule,
   FacultyOption,
   Subject,
 } from "../types";
-import { DAYS_OF_WEEK } from "../types";
+import { DAYS_OF_WEEK, SUBJECT_TYPES, formatUnits } from "../types";
 import {
   createSubjectAssignmentAction,
   updateSubjectAssignmentAction,
@@ -53,6 +53,8 @@ interface Slot {
   dayOfWeek: string;
   startTime: string;
   endTime: string;
+  subjectType: "lecture" | "laboratory";
+  room: string;
 }
 
 interface SubjectAssignmentDialogProps {
@@ -88,7 +90,6 @@ export default function SubjectAssignmentDialog({
     assignment?.subject_id ?? subjects[0]?.id ?? "",
   );
   const [teacherId, setTeacherId] = useState(assignment?.teacher_id ?? "");
-  const [room, setRoom] = useState(assignment?.room ?? "");
   const [slots, setSlots] = useState<Slot[]>(() =>
     assignment
       ? [
@@ -96,9 +97,11 @@ export default function SubjectAssignmentDialog({
             dayOfWeek: assignment.day_of_week,
             startTime: assignment.start_time.slice(0, 5),
             endTime: assignment.end_time.slice(0, 5),
+            subjectType: assignment.subject_type ?? "lecture",
+            room: assignment.room ?? "",
           },
         ]
-      : [{ dayOfWeek: "MON", startTime: "08:00", endTime: "09:00" }],
+      : [{ dayOfWeek: "MON", startTime: "08:00", endTime: "09:00", subjectType: "lecture", room: "" }],
   );
   const isEdit = !!assignment;
 
@@ -113,7 +116,7 @@ export default function SubjectAssignmentDialog({
   const addSlot = () => {
     setSlots((previous) => [
       ...previous,
-      { dayOfWeek: "TUE", startTime: "08:00", endTime: "09:00" },
+      { dayOfWeek: "TUE", startTime: "08:00", endTime: "09:00", subjectType: "lecture", room: "" },
     ]);
   };
 
@@ -147,15 +150,16 @@ export default function SubjectAssignmentDialog({
       if (isEdit && assignment) {
         const [slot] = slots;
         const result = await updateSubjectAssignmentAction({
-          id: assignment.id,
-          classSectionId,
-          subjectId,
-          teacherId: teacherId || "",
-          room: room.trim() || undefined,
-          dayOfWeek: slot.dayOfWeek,
-          startTime: slot.startTime,
-          endTime: slot.endTime,
-        });
+            id: assignment.id,
+            classSectionId,
+            subjectId,
+            teacherId: teacherId || "",
+            dayOfWeek: slot.dayOfWeek,
+            startTime: slot.startTime,
+            endTime: slot.endTime,
+            subjectType: slot.subjectType,
+            room: slot.room.trim() || undefined,
+          });
 
         if (!result.success) {
           toast.error("Could not update the assignment", {
@@ -167,17 +171,18 @@ export default function SubjectAssignmentDialog({
         toast.success("Schedule slot updated");
       } else {
         const result = await createSubjectAssignmentAction({
-          classSectionId,
-          subjectId,
-          teacherId: teacherId || "",
-          room: room.trim() || undefined,
-          academicYear: defaultAcademicYear,
-          slots: slots.map((slot) => ({
-            dayOfWeek: slot.dayOfWeek,
-            startTime: slot.startTime,
-            endTime: slot.endTime,
-          })),
-        });
+            classSectionId,
+            subjectId,
+            teacherId: teacherId || "",
+            academicYear: defaultAcademicYear,
+            slots: slots.map((slot) => ({
+              dayOfWeek: slot.dayOfWeek,
+              startTime: slot.startTime,
+              endTime: slot.endTime,
+              subjectType: slot.subjectType,
+              room: slot.room.trim() || undefined,
+            })),
+          });
 
         if (!result.success) {
           toast.error("Could not assign the subject", {
@@ -268,76 +273,68 @@ export default function SubjectAssignmentDialog({
             >
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Class Section" htmlFor="assignment-section">
-                  <Select
+                  <Combobox
                     id="assignment-section"
                     value={classSectionId}
-                    onChange={(event) => setClassSectionId(event.target.value)}
-                    required
-                  >
-                    <option value="">— Select Class Section —</option>
-                    {classSections.map((section) => (
-                      <option key={section.id} value={section.id}>
-                        {section.label}
-                      </option>
-                    ))}
-                  </Select>
+                    onValueChange={setClassSectionId}
+                    placeholder="— Select Class Section —"
+                    searchPlaceholder="Search class sections…"
+                    options={[
+                      { value: "", label: "— Select Class Section —" },
+                      ...classSections.map((section) => ({
+                        value: section.id,
+                        label: section.label,
+                      })),
+                    ]}
+                  />
                 </Field>
 
                 <Field label="Subject" htmlFor="assignment-subject">
-                  <Select
+                  <Combobox
                     id="assignment-subject"
                     value={subjectId}
-                    onChange={(event) => setSubjectId(event.target.value)}
-                    required
-                  >
-                    <option value="">— Select Catalog Subject —</option>
-                    {subjects.map((subject) => (
-                      <option key={subject.id} value={subject.id}>
-                        {subject.code} — {subject.name} ({subject.units} units)
-                      </option>
-                    ))}
-                  </Select>
+                    onValueChange={setSubjectId}
+                    placeholder="— Select Catalog Subject —"
+                    searchPlaceholder="Search subjects…"
+                    options={[
+                      { value: "", label: "— Select Catalog Subject —" },
+                      ...subjects.map((subject) => ({
+                        value: subject.id,
+                        label: `${subject.code} — ${subject.name}`,
+                        hint: `${formatUnits(subject.units)} units`,
+                      })),
+                    ]}
+                  />
                 </Field>
               </div>
             </FormSection>
 
             <Separator />
 
-            <FormSection index="2" title="Teacher & Room">
-              <div className="grid gap-3 sm:grid-cols-2">
+            <FormSection index="2" title="Teacher">
+              <div className="min-w-0 space-y-1">
                 <Field
                   label="Teacher"
                   htmlFor="assignment-teacher"
                   optional
                   hint="Leave unassigned until the load is finalised."
                 >
-                  <Select
+                  <Combobox
                     id="assignment-teacher"
                     value={teacherId}
-                    onChange={(event) => setTeacherId(event.target.value)}
-                  >
-                    <option value="">— To Be Assigned —</option>
-                    {faculty.map((person) => (
-                      <option key={person.id} value={person.id}>
-                        {person.first_name} {person.last_name}
-                        {person.employee_id
-                          ? ` (EMP #${person.employee_id})`
-                          : ""}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-
-                <Field
-                  label="Room / Laboratory"
-                  htmlFor="assignment-room"
-                  optional
-                >
-                  <Input
-                    id="assignment-room"
-                    value={room}
-                    onChange={(event) => setRoom(event.target.value)}
-                    placeholder="e.g. CAD Lab 204"
+                    onValueChange={setTeacherId}
+                    placeholder="— To Be Assigned —"
+                    searchPlaceholder="Search faculty…"
+                    options={[
+                      { value: "", label: "— To Be Assigned —" },
+                      ...faculty.map((person) => ({
+                        value: person.id,
+                        label: `${person.first_name} ${person.last_name}`,
+                        hint: person.employee_id
+                          ? `EMP #${person.employee_id}`
+                          : undefined,
+                      })),
+                    ]}
                   />
                 </Field>
               </div>
@@ -372,25 +369,88 @@ export default function SubjectAssignmentDialog({
                     key={index}
                     className="space-y-2 border-2 border-foreground/40 bg-card p-2.5"
                   >
-                    <div className="flex items-center gap-2">
-                      <span className="flex size-6 shrink-0 items-center justify-center border-2 border-foreground bg-secondary font-teletype text-2xs font-bold text-primary">
-                        {index + 1}
-                      </span>
-                      <Select
-                        size="sm"
-                        value={slot.dayOfWeek}
-                        onChange={(event) =>
-                          updateSlot(index, "dayOfWeek", event.target.value)
-                        }
-                        aria-label={`Meeting day ${index + 1}`}
-                        className="flex-1"
-                      >
-                        {DAYS.map((day) => (
-                          <option key={day.value} value={day.value}>
-                            {day.label}
-                          </option>
-                        ))}
-                      </Select>
+                    <div className="grid min-w-0 gap-2 sm:grid-cols-3">
+                      <div className="min-w-0 space-y-1">
+                        <span className={fieldLabel}>Day</span>
+                        <Combobox
+                          size="sm"
+                          value={slot.dayOfWeek}
+                          onValueChange={(next) =>
+                            updateSlot(index, "dayOfWeek", next)
+                          }
+                          aria-label={`Meeting day ${index + 1}`}
+                          searchPlaceholder="Search days…"
+                          options={DAYS.map((day) => ({
+                            value: day.value,
+                            label: day.label,
+                          }))}
+                        />
+                      </div>
+                      <div className="min-w-0 space-y-1">
+                        <span className={fieldLabel}>From</span>
+                        <Combobox
+                          size="sm"
+                          value={slot.startTime}
+                          onValueChange={(next) =>
+                            updateSlot(index, "startTime", next)
+                          }
+                          aria-label={`Start time ${index + 1}`}
+                          searchPlaceholder="Search times…"
+                          options={TIME_OPTIONS.map((time) => ({
+                            value: time,
+                            label: formatTime(time),
+                          }))}
+                        />
+                      </div>
+                      <div className="min-w-0 space-y-1">
+                        <span className={fieldLabel}>To</span>
+                        <Combobox
+                          size="sm"
+                          value={slot.endTime}
+                          onValueChange={(next) =>
+                            updateSlot(index, "endTime", next)
+                          }
+                          aria-label={`End time ${index + 1}`}
+                          searchPlaceholder="Search times…"
+                          options={TIME_OPTIONS.map((time) => ({
+                            value: time,
+                            label: formatTime(time),
+                          }))}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+                      <div className="min-w-0 space-y-1">
+                        <span className={fieldLabel}>Type</span>
+                        <Combobox
+                          size="sm"
+                          value={slot.subjectType}
+                          onValueChange={(next) =>
+                            updateSlot(index, "subjectType", next)
+                          }
+                          aria-label={`Subject type ${index + 1}`}
+                          searchPlaceholder="Search types…"
+                          options={SUBJECT_TYPES.map((type) => ({
+                            value: type.value,
+                            label: type.label,
+                          }))}
+                        />
+                      </div>
+                      <div className="min-w-0 space-y-1">
+                        <span className={fieldLabel}>Room</span>
+                        <Input
+                          value={slot.room}
+                          onChange={(event) =>
+                            updateSlot(index, "room", event.target.value)
+                          }
+                          placeholder="e.g. CAD Lab 204"
+                          aria-label={`Room ${index + 1}`}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex justify-end">
                       {!isEdit && slots.length > 1 ? (
                         <Button
                           type="button"
@@ -404,45 +464,6 @@ export default function SubjectAssignmentDialog({
                           ×
                         </Button>
                       ) : null}
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <div className="space-y-1">
-                        <span className={fieldLabel}>From</span>
-                        <Select
-                          size="sm"
-                          value={slot.startTime}
-                          onChange={(event) =>
-                            updateSlot(index, "startTime", event.target.value)
-                          }
-                          aria-label={`Start time ${index + 1}`}
-                          className="w-full"
-                        >
-                          {TIME_OPTIONS.map((time) => (
-                            <option key={time} value={time}>
-                              {formatTime(time)}
-                            </option>
-                          ))}
-                        </Select>
-                      </div>
-                      <div className="space-y-1">
-                        <span className={fieldLabel}>To</span>
-                        <Select
-                          size="sm"
-                          value={slot.endTime}
-                          onChange={(event) =>
-                            updateSlot(index, "endTime", event.target.value)
-                          }
-                          aria-label={`End time ${index + 1}`}
-                          className="w-full"
-                        >
-                          {TIME_OPTIONS.map((time) => (
-                            <option key={time} value={time}>
-                              {formatTime(time)}
-                            </option>
-                          ))}
-                        </Select>
-                      </div>
                     </div>
                   </div>
                 ))}
@@ -467,14 +488,15 @@ export default function SubjectAssignmentDialog({
                     ? `${selectedTeacher.first_name} ${selectedTeacher.last_name}`
                     : "To be assigned",
                 },
-                { label: "Room", value: room.trim() || "Not set" },
               ]}
               footer={slots
                 .map(
                   (slot) =>
                     `${slot.dayOfWeek} ${formatTime(slot.startTime)}–${formatTime(
                       slot.endTime,
-                    )}`,
+                    )} · ${slot.subjectType === "laboratory" ? "LAB" : "LEC"}${
+                      slot.room ? ` · ${slot.room}` : ""
+                    }`,
                 )
                 .join(" • ")}
             />

@@ -1,10 +1,41 @@
+/** Subjects are delivered either as a lecture or as a laboratory section. */
+export const SUBJECT_TYPES = [
+  { value: "lecture", label: "Lecture", short: "LEC" },
+  { value: "laboratory", label: "Laboratory", short: "LAB" },
+] as const;
+
+export type SubjectType = (typeof SUBJECT_TYPES)[number]["value"];
+
 export interface Subject {
   id: string;
   code: string;
   name: string;
+  /** Credit units; fractional values such as 4.25 are allowed. */
   units: number;
   created_at?: string;
   updated_at?: string;
+}
+
+/** "3" for whole credits, "4.25" for fractional ones — never "4.00". */
+export function formatUnits(
+  units: number | string | null | undefined,
+): string {
+  const value =
+    typeof units === "string" ? Number.parseFloat(units) : units ?? 0;
+  if (typeof value !== "number" || !Number.isFinite(value)) return "0";
+  return Number.isInteger(value)
+    ? String(value)
+    : String(Number(value.toFixed(2)));
+}
+
+/** Short badge label for a subject's delivery kind. */
+export function subjectTypeShort(type?: SubjectType | null): string {
+  return SUBJECT_TYPES.find((entry) => entry.value === type)?.short ?? "LEC";
+}
+
+/** Long label for a subject's delivery kind. */
+export function subjectTypeLabel(type?: SubjectType | null): string {
+  return SUBJECT_TYPES.find((entry) => entry.value === type)?.label ?? "Lecture";
 }
 
 export interface CourseRef {
@@ -59,6 +90,8 @@ export interface ClassSchedule {
   day_of_week: string;
   start_time: string;
   end_time: string;
+  /** Lecture or laboratory for this specific slot. */
+  subject_type: SubjectType;
   room?: string | null;
   /** Denormalised from the owning class section. */
   academic_year: string;
@@ -132,6 +165,7 @@ export const DAYS_OF_WEEK = [
   { value: "WED", label: "Wed" },
   { value: "THU", label: "Thu" },
   { value: "FRI", label: "Fri" },
+  { value: "SAT", label: "Sat" },
 ] as const;
 
 export type DayOfWeek = (typeof DAYS_OF_WEEK)[number]["value"];

@@ -4,18 +4,28 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
+  BookOpen,
+  Building,
   CalendarDays,
+  Clock,
   GraduationCap,
   Printer,
-  RefreshCw,
   Users,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Select } from "@/components/ui/select";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { CardEmptyState } from "@/components/shared/CardEmptyState";
-import { cn } from "@/lib/utils";
+import Combobox from "@/components/shared/forms/Combobox";
+
 import type {
   ClassSchedule,
   ClassSection,
@@ -27,10 +37,14 @@ import type {
   Subject,
 } from "@/features/schedule/types";
 import {
+  formatUnits,
+  subjectTypeShort,
+} from "@/features/schedule/types";
+import {
   deleteClassSectionAction,
   deleteSubjectAssignmentAction,
 } from "@/features/schedule/action";
-import ScheduleRegister from "@/features/schedule/components/ScheduleRegister";
+import ScheduleMatrix from "@/features/schedule/components/ScheduleMatrix";
 import SubjectDialog from "@/features/schedule/components/SubjectDialog";
 import ClassSectionDialog from "@/features/schedule/components/ClassSectionDialog";
 import SubjectAssignmentDialog from "@/features/schedule/components/SubjectAssignmentDialog";
@@ -39,8 +53,22 @@ import EnrollmentRosterDialog from "@/features/schedule/components/EnrollmentRos
 import RegistrarDeskCard from "@/features/schedule/components/RegistrarDeskCard";
 import type { ScheduleUserInfo } from "./page";
 
-type ViewFilter = "class" | "my" | "faculty" | "master";
-type DayFilter = "ALL" | "MON" | "TUE" | "WED" | "THU" | "FRI";
+type DayFilter = "ALL" | "MON" | "TUE" | "WED" | "THU" | "FRI" | "SAT";
+
+/**
+ * Who the register is being read for. `personal` is the signed-in reader's own
+ * timetable; `students` and `faculty` are the public class/faculty registers.
+ */
+type ViewScope = "personal" | "students" | "faculty";
+
+const DAY_COLUMNS: Array<{ value: string; label: string }> = [
+  { value: "MON", label: "MONDAY" },
+  { value: "TUE", label: "TUESDAY" },
+  { value: "WED", label: "WEDNESDAY" },
+  { value: "THU", label: "THURSDAY" },
+  { value: "FRI", label: "FRIDAY" },
+  { value: "SAT", label: "SATURDAY" },
+];
 
 const DAY_FILTERS: Array<{ value: DayFilter; label: string }> = [
   { value: "ALL", label: "WEEK" },
@@ -49,6 +77,7 @@ const DAY_FILTERS: Array<{ value: DayFilter; label: string }> = [
   { value: "WED", label: "WED" },
   { value: "THU", label: "THU" },
   { value: "FRI", label: "FRI" },
+  { value: "SAT", label: "SAT" },
 ];
 
 const ROLE_LABEL: Record<ScheduleUserInfo["role"], string> = {
@@ -98,22 +127,38 @@ export default function ScheduleClient({
   defaultSectionId,
 }: ScheduleClientProps) {
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+  const [, startTransition] = useTransition();
 
-  const canUsePersonal =
-    userInfo.role === "student" || userInfo.role === "faculty";
-  const canUseMaster = isAdmin || userInfo.role === "guest";
+  const isFaculty = userInfo.role === "faculty";
+  const isGuest = userInfo.role === "guest";
+  const isAuthenticated = !isGuest;
+  /** Authenticated readers (students, faculty, admin) land on their own timetable first. */
+  const defaultScope: ViewScope = isAuthenticated ? "personal" : "students";
 
-  const [viewFilter, setViewFilter] = useState<ViewFilter>(() =>
-    canUsePersonal ? "my" : "class",
-  );
+  const [viewScope, setViewScope] = useState<ViewScope>(defaultScope);
   const [selectedDay, setSelectedDay] = useState<DayFilter>("ALL");
-  const [selectedSectionId, setSelectedSectionId] = useState(
-    defaultSectionId ?? classSections[0]?.id ?? "",
+  const [selectedFacultyId, setSelectedFacultyId] = useState("");
+
+  const defaultSection = useMemo(
+    () => classSections.find((s) => s.id === defaultSectionId) ?? null,
+    [classSections, defaultSectionId],
   );
-  const [selectedFacultyId, setSelectedFacultyId] = useState(
-    faculty[0]?.id ?? "",
+
+  /* ── Student scope filters ─────────────────────────────────────── */
+  const [studentCourseId, setStudentCourseId] = useState(
+    () => defaultSection?.course_id ?? "",
   );
+  const [studentMajorId, setStudentMajorId] = useState(
+    () => defaultSection?.major_id ?? "",
+  );
+  const [studentYearLevel, setStudentYearLevel] = useState(
+    () => defaultSection?.year_level ?? "",
+  );
+  const [studentSection, setStudentSection] = useState(
+    () => defaultSection?.section ?? "",
+  );
+
+  const effectiveScope: ViewScope = viewScope;
 
   const [subjectDialogOpen, setSubjectDialogOpen] = useState(false);
   const [editingSubject, setEditingSubject] = useState<Subject | null>(null);
@@ -129,37 +174,197 @@ export default function ScheduleClient({
     useState<StudentSubjectEnrollment | null>(null);
   const [rosterDialogOpen, setRosterDialogOpen] = useState(false);
 
-  const activeSection =
-    classSections.find((section) => section.id === selectedSectionId) ?? null;
-
-  const displayedSchedules = useMemo<ClassSchedule[]>(() => {
-    if (viewFilter === "my") return personalSchedules;
-    if (viewFilter === "master") return allSchedules;
-    if (viewFilter === "faculty") {
-      if (!selectedFacultyId) return allSchedules;
-      return allSchedules.filter(
-        (row) => row.teacher_id === selectedFacultyId,
-      );
+  const studentCourseOptions = useMemo(() => {
+    const seen = new Set<string>();
+    const options: Array<{ value: string; label: string }> = [];
+    for (const section of classSections) {
+      if (section.course_id && !seen.has(section.course_id)) {
+        seen.add(section.course_id);
+        const course = courses.find((c) => c.id === section.course_id);
+        options.push({
+          value: section.course_id,
+          label: course?.code ?? section.course_id,
+        });
+      }
     }
-    if (!selectedSectionId) return [];
-    return allSchedules.filter(
-      (row) => row.class_section_id === selectedSectionId,
+    return options;
+  }, [classSections, courses]);
+
+  const studentMajorOptions = useMemo(() => {
+    const seen = new Set<string>();
+    const options: Array<{ value: string; label: string }> = [];
+    for (const section of classSections) {
+      if (studentCourseId && section.course_id !== studentCourseId) continue;
+      if (section.major_id && !seen.has(section.major_id)) {
+        seen.add(section.major_id);
+        const major = majors.find((m) => m.id === section.major_id);
+        options.push({
+          value: section.major_id,
+          label: major?.code ?? section.major_id,
+        });
+      }
+    }
+    return options;
+  }, [classSections, majors, studentCourseId]);
+
+  const hasMajorsForCourse = studentMajorOptions.length > 0;
+
+  /** Only treat the cohort filter as active when required cohort fields are set. */
+  const cohortFilterActive = Boolean(
+    studentCourseId &&
+      (!hasMajorsForCourse || studentMajorId) &&
+      studentYearLevel &&
+      studentSection,
+  );
+
+  const matchingSections = useMemo(() => {
+    if (effectiveScope !== "students" || !cohortFilterActive) return [];
+    return classSections.filter(
+      (section) =>
+        (studentCourseId ? section.course_id === studentCourseId : true) &&
+        (studentMajorId
+          ? section.major_id === studentMajorId
+          : hasMajorsForCourse
+            ? true
+            : !section.major_id) &&
+        (studentYearLevel
+          ? section.year_level === studentYearLevel
+          : true) &&
+        (studentSection ? section.section === studentSection : true),
     );
   }, [
-    viewFilter,
+    classSections,
+    effectiveScope,
+    cohortFilterActive,
+    hasMajorsForCourse,
+    studentCourseId,
+    studentMajorId,
+    studentYearLevel,
+    studentSection,
+  ]);
+
+  /** Only a single resolved cohort can be labelled; several stay unlabelled. */
+  const selectedSection =
+    matchingSections.length === 1 ? matchingSections[0] : null;
+
+  const studentYearOptions = useMemo(() => {
+    const seen = new Set<string>();
+    const options: Array<{ value: string; label: string }> = [];
+    for (const section of classSections) {
+      if (section.year_level && !seen.has(section.year_level)) {
+        seen.add(section.year_level);
+        options.push({ value: section.year_level, label: section.year_level });
+      }
+    }
+    return options;
+  }, [classSections]);
+
+  const studentSectionOptions = useMemo(() => {
+    const seen = new Set<string>();
+    const options: Array<{ value: string; label: string }> = [];
+    for (const section of classSections) {
+      if (section.section && !seen.has(section.section)) {
+        seen.add(section.section);
+        options.push({ value: section.section, label: `Sec ${section.section}` });
+      }
+    }
+    return options;
+  }, [classSections]);
+
+  const displayedSchedules = useMemo<ClassSchedule[]>(() => {
+    let base: ClassSchedule[];
+
+    if (effectiveScope === "personal") {
+      base = personalSchedules;
+    } else if (effectiveScope === "faculty") {
+      // Another person's load only opens once a faculty member is chosen.
+      base = selectedFacultyId
+        ? allSchedules.filter((row) => row.teacher_id === selectedFacultyId)
+        : [];
+    } else {
+      // effectiveScope === "students" — a class register only opens for a
+      // complete cohort, so partial picks never merge several sections.
+      base = cohortFilterActive
+        ? allSchedules.filter(
+            (row) =>
+              row.course_id === studentCourseId &&
+              (studentMajorId
+                ? row.major_id === studentMajorId
+                : hasMajorsForCourse
+                  ? true
+                  : !row.major_id) &&
+              row.year_level === studentYearLevel &&
+              row.section === studentSection,
+          )
+        : [];
+    }
+
+    return base;
+  }, [
+    effectiveScope,
+    cohortFilterActive,
+    hasMajorsForCourse,
     personalSchedules,
     allSchedules,
     selectedFacultyId,
-    selectedSectionId,
+    studentCourseId,
+    studentMajorId,
+    studentYearLevel,
+    studentSection,
   ]);
 
-  const registerSchedules = useMemo(
-    () =>
-      selectedDay === "ALL"
-        ? displayedSchedules
-        : displayedSchedules.filter((row) => row.day_of_week === selectedDay),
-    [displayedSchedules, selectedDay],
-  );
+  /** Browsing scopes stay empty until the reader actually picks a filter. */
+  const awaitingCohort =
+    effectiveScope === "students" && !cohortFilterActive;
+  const awaitingFaculty =
+    effectiveScope === "faculty" && !selectedFacultyId;
+  /** Signed-in readers with nothing attached to their own record. */
+  const awaitingPersonal =
+    effectiveScope === "personal" && isAuthenticated && personalSchedules.length === 0;
+
+  const lockedNotice = awaitingCohort
+    ? "Choose course, major, year level, and section to open a class schedule."
+    : awaitingFaculty
+      ? "Choose a faculty member to open their instructional load."
+      : awaitingPersonal
+        ? isFaculty || isAdmin
+          ? "No instructional load is recorded for you this term. Use the view selector above to browse student or faculty registers."
+          : "No class schedule is attached to your record yet. Use the view selector above to browse class timetables."
+        : null;
+
+  const hasActiveFilters =
+    viewScope !== defaultScope ||
+    Boolean(selectedFacultyId) ||
+    Boolean(
+      defaultSection
+        ? studentCourseId !== (defaultSection.course_id ?? "") ||
+          studentMajorId !== (defaultSection.major_id ?? "") ||
+          studentYearLevel !== (defaultSection.year_level ?? "") ||
+          studentSection !== (defaultSection.section ?? "")
+        : studentCourseId || studentMajorId || studentYearLevel || studentSection,
+    );
+
+  /** Clear every filter and return the reader to their default schedule. */
+  const clearFilters = () => {
+    if (defaultSection) {
+      setStudentCourseId(defaultSection.course_id ?? "");
+      setStudentMajorId(defaultSection.major_id ?? "");
+      setStudentYearLevel(defaultSection.year_level ?? "");
+      setStudentSection(defaultSection.section ?? "");
+    } else {
+      setStudentCourseId("");
+      setStudentMajorId("");
+      setStudentYearLevel("");
+      setStudentSection("");
+    }
+    setSelectedFacultyId("");
+    setViewScope(defaultScope);
+  };
+
+  const displayedDays =
+    selectedDay === "ALL"
+      ? DAY_COLUMNS
+      : DAY_COLUMNS.filter((day) => day.value === selectedDay);
 
   const subjectRows = useMemo(() => {
     const map = new Map<
@@ -181,16 +386,59 @@ export default function ScheduleClient({
     );
   }, [displayedSchedules]);
 
-  const roster = useMemo(() => {
-    if (!isAdmin || viewFilter !== "class" || !activeSection) return [];
-    return students.filter(
-      (student) =>
-        (student.course_id ?? null) === (activeSection.course_id ?? null) &&
-        (student.major_id ?? null) === (activeSection.major_id ?? null) &&
-        student.year_level === activeSection.year_level &&
-        student.section === activeSection.section,
-    );
-  }, [isAdmin, viewFilter, activeSection, students]);
+  const totalCredits = useMemo(
+    () =>
+      subjectRows.reduce(
+        (sum, row) => sum + (row.subject?.units ?? 0),
+        0,
+      ),
+    [subjectRows],
+  );
+
+  const { lectureHours, labHours, totalWeeklyHours } = useMemo(() => {
+    let lecMinutes = 0;
+    let labMinutes = 0;
+    for (const slot of displayedSchedules) {
+      const [sh, sm] = slot.start_time.split(":").map(Number);
+      const [eh, em] = slot.end_time.split(":").map(Number);
+      const duration = (eh * 60 + em) - (sh * 60 + sm);
+      if (slot.subject_type === "laboratory") {
+        labMinutes += duration;
+      } else {
+        lecMinutes += duration;
+      }
+    }
+    return {
+      lectureHours: Number((lecMinutes / 60).toFixed(1)),
+      labHours: Number((labMinutes / 60).toFixed(1)),
+      totalWeeklyHours: Number(((lecMinutes + labMinutes) / 60).toFixed(1)),
+    };
+  }, [displayedSchedules]);
+
+  const facultyClassCount = useMemo(() => {
+    const set = new Set<string>();
+    for (const slot of displayedSchedules) {
+      set.add(slot.class_section_id);
+    }
+    return set.size;
+  }, [displayedSchedules]);
+
+  const scheduledDays = useMemo(
+    () => new Set(displayedSchedules.map((s) => s.day_of_week)),
+    [displayedSchedules],
+  );
+
+  const todayDayName = useMemo<DayFilter | null>(() => {
+    const dayMap: Record<number, DayFilter> = {
+      1: "MON",
+      2: "TUE",
+      3: "WED",
+      4: "THU",
+      5: "FRI",
+      6: "SAT",
+    };
+    return dayMap[new Date().getDay()] ?? null;
+  }, []);
 
   const totalStudents = useMemo(
     () =>
@@ -200,20 +448,6 @@ export default function ScheduleClient({
       ),
     [classSections],
   );
-
-  const facultyClasses = useMemo(() => {
-    const isFacultyView =
-      viewFilter === "faculty" ||
-      (viewFilter === "my" && userInfo.role === "faculty");
-    if (!isFacultyView) return [];
-    const bySection = new Map<string, ClassSchedule>();
-    for (const row of displayedSchedules) {
-      if (!bySection.has(row.class_section_id)) {
-        bySection.set(row.class_section_id, row);
-      }
-    }
-    return [...bySection.values()];
-  }, [viewFilter, displayedSchedules, userInfo.role]);
 
   const handleRefresh = () => {
     startTransition(() => router.refresh());
@@ -277,15 +511,33 @@ export default function ScheduleClient({
   };
 
   const viewLabel =
-    viewFilter === "class"
-      ? activeSection
-        ? formatSection(activeSection)
-        : "No class section selected"
-      : viewFilter === "my"
-        ? "Personal timetable"
-        : viewFilter === "faculty"
-          ? "Instructional faculty load"
-          : "Master class register";
+    effectiveScope === "personal"
+      ? isGuest
+        ? "Public class register"
+        : "Personal timetable"
+      : effectiveScope === "students"
+        ? selectedSection
+          ? formatSection(selectedSection)
+          : awaitingCohort
+            ? "Choose a cohort"
+            : "Student schedules"
+        : selectedFacultyId
+          ? `${faculty.find((f) => f.id === selectedFacultyId)?.first_name ?? ""} ${faculty.find((f) => f.id === selectedFacultyId)?.last_name ?? ""}`.trim() ||
+            "Instructional faculty load"
+          : "Choose a faculty member";
+
+  const showCohortFilters = effectiveScope === "students";
+
+  const scopeOptions: Array<{ value: ViewScope; label: string }> = isAuthenticated
+    ? [
+        { value: "personal", label: "My Schedule" },
+        { value: "students", label: "Student Schedules" },
+        { value: "faculty", label: "Faculty Schedules" },
+      ]
+    : [
+        { value: "students", label: "Student Schedules" },
+        { value: "faculty", label: "Faculty Schedules" },
+      ];
 
   const sectionOptions = classSections.map((section) => ({
     id: section.id,
@@ -298,105 +550,220 @@ export default function ScheduleClient({
   }));
 
   return (
-    <div className="space-y-8 font-press-serif">
+    <div className="space-y-6 font-press-serif">
+      {/* ── PRINT-ONLY OFFICIAL HEADING ───────────────────────────────── */}
+      <div className="hidden print:block border-b-2 border-black pb-3 text-center font-press-serif">
+        <h1 className="font-grotesque text-2xl font-bold uppercase tracking-wider text-black">
+          Aklan State University — College of Industrial Technology
+        </h1>
+        <p className="font-press-serif text-sm italic text-black/80">
+          Official Weekly Class Timetable • Academic Year {academicYear}
+        </p>
+        <div className="mt-2 flex justify-between font-teletype text-xs text-black border-t border-black/40 pt-1 uppercase">
+          <span>Schedule Dossier: {userInfo.name} ({userInfo.identifier})</span>
+          <span>{viewLabel}</span>
+          <span>Printed: {new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</span>
+        </div>
+      </div>
+
       {/* ── DOSSIER + CONTROLS ─────────────────────────────────────────── */}
-      <section className="border-2 border-foreground bg-card p-4 press-shadow-heavy sm:p-6">
-        <div className="flex flex-col gap-6 lg:flex-row lg:justify-between">
-          <div className="flex-1 space-y-2 border-b border-foreground/30 pb-4 lg:border-r lg:border-b-0 lg:pr-6 lg:pb-0">
+      <section className="border-2 border-foreground bg-card p-3 press-shadow sm:p-4 print:border-black print:press-shadow-none">
+        <div className="flex flex-col gap-4 lg:flex-row lg:justify-between">
+          <div className="flex-1 space-y-2 border-b border-foreground/30 pb-3 lg:border-r lg:border-b-0 lg:pr-4 lg:pb-0">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="bg-primary px-2 py-0.5 font-teletype text-xs font-bold tracking-wider text-primary-foreground uppercase">
+              <span className="bg-primary px-2 py-0.5 font-teletype text-[9px] font-bold tracking-wider text-primary-foreground uppercase print:bg-black print:text-white">
                 {ROLE_LABEL[userInfo.role]}
               </span>
-              <span className="font-teletype text-[10px] font-bold text-muted-foreground uppercase">
+              <span className="font-teletype text-[9px] font-bold text-muted-foreground uppercase print:text-black">
                 Term record · AY {academicYear}
               </span>
             </div>
 
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 pt-1">
-              <h2 className="font-grotesque text-2xl font-bold tracking-tight text-foreground uppercase sm:text-3xl">
+              <h2 className="font-grotesque text-xl font-bold tracking-tight text-foreground uppercase sm:text-2xl print:text-black">
                 {userInfo.name}
               </h2>
-              <span className="border-2 border-foreground bg-secondary px-2 py-0.5 font-teletype text-xs font-bold tracking-wider text-primary">
+              <span className="border-2 border-foreground bg-secondary px-2 py-0.5 font-teletype text-[9px] font-bold tracking-wider text-primary print:border-black print:text-black">
                 {userInfo.identifier}
               </span>
             </div>
 
-            <p className="font-press-serif text-xs italic text-muted-foreground sm:text-sm">
+            <p className="font-press-serif text-[9px] italic text-muted-foreground sm:text-xs print:text-black/80">
               {userInfo.subtitle}
             </p>
 
             {userInfo.detail ? (
-              <p className="font-teletype text-[10px] text-muted-foreground uppercase">
+              <p className="font-teletype text-[9px] text-muted-foreground uppercase print:text-black">
                 {userInfo.detail}
               </p>
             ) : null}
 
-            <div className="grid grid-cols-2 gap-3 border-t border-dashed border-foreground/30 pt-2 sm:grid-cols-4">
-              <div>
-                <span className="block font-teletype text-[10px] text-muted-foreground uppercase">
-                  Standing
-                </span>
-                <strong className="font-teletype text-xs text-foreground uppercase">
-                  {ROLE_LABEL[userInfo.role]}
-                </strong>
-              </div>
-              <div>
-                <span className="block font-teletype text-[10px] text-muted-foreground uppercase">
-                  Class Sections
-                </span>
-                <strong className="font-teletype text-xs text-foreground">
-                  {classSections.length}
-                </strong>
-              </div>
-              <div>
-                <span className="block font-teletype text-[10px] text-muted-foreground uppercase">
-                  Scheduled Slots
-                </span>
-                <strong className="font-teletype text-xs text-foreground">
-                  {displayedSchedules.length}
-                </strong>
-              </div>
-              <div>
-                <span className="block font-teletype text-[10px] text-muted-foreground uppercase">
-                  Exceptions
-                </span>
-                <strong className="font-teletype text-xs font-bold text-primary">
-                  {enrollments.length}
-                </strong>
-              </div>
+            {/* Role-tailored metrics strip */}
+            <div className="grid grid-cols-2 gap-2 border-t border-dashed border-foreground/30 pt-1.5 sm:grid-cols-4 print:border-black/30">
+              {userInfo.role === "student" ? (
+                <>
+                  <div>
+                    <span className="block font-teletype text-[9px] text-muted-foreground uppercase print:text-black/70">
+                      Class Cohort
+                    </span>
+                    <strong className="block truncate font-teletype text-[9px] text-foreground uppercase print:text-black">
+                      {defaultSection ? formatSection(defaultSection) : "Enrolled"}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="block font-teletype text-[9px] text-muted-foreground uppercase print:text-black/70">
+                      Total Credits
+                    </span>
+                    <strong className="font-teletype text-[9px] text-foreground uppercase print:text-black">
+                      {formatUnits(totalCredits)} Units
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="block font-teletype text-[9px] text-muted-foreground uppercase print:text-black/70">
+                      Subjects
+                    </span>
+                    <strong className="font-teletype text-[9px] text-foreground uppercase print:text-black">
+                      {subjectRows.length} Enrolled
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="block font-teletype text-[9px] text-muted-foreground uppercase print:text-black/70">
+                      Class Slots
+                    </span>
+                    <strong className="font-teletype text-[9px] font-bold text-primary print:text-black">
+                      {displayedSchedules.length} Weekly
+                    </strong>
+                  </div>
+                </>
+              ) : userInfo.role === "faculty" ? (
+                <>
+                  <div>
+                    <span className="block font-teletype text-[9px] text-muted-foreground uppercase print:text-black/70">
+                      Instructional Load
+                    </span>
+                    <strong className="font-teletype text-[9px] text-foreground uppercase print:text-black">
+                      {formatUnits(totalCredits)} Units
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="block font-teletype text-[9px] text-muted-foreground uppercase print:text-black/70">
+                      Classes Handled
+                    </span>
+                    <strong className="font-teletype text-[9px] text-foreground uppercase print:text-black">
+                      {facultyClassCount} Cohort{facultyClassCount === 1 ? "" : "s"}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="block font-teletype text-[9px] text-muted-foreground uppercase print:text-black/70">
+                      Weekly Slots
+                    </span>
+                    <strong className="font-teletype text-[9px] text-foreground uppercase print:text-black">
+                      {displayedSchedules.length} Slot{displayedSchedules.length === 1 ? "" : "s"}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="block font-teletype text-[9px] text-muted-foreground uppercase print:text-black/70">
+                      Contact Time
+                    </span>
+                    <strong className="font-teletype text-[9px] font-bold text-primary print:text-black">
+                      {totalWeeklyHours} hrs/wk
+                    </strong>
+                  </div>
+                </>
+              ) : userInfo.role === "admin" ? (
+                <>
+                  <div>
+                    <span className="block font-teletype text-[9px] text-muted-foreground uppercase print:text-black/70">
+                      Class Sections
+                    </span>
+                    <strong className="font-teletype text-[9px] text-foreground uppercase print:text-black">
+                      {classSections.length} Sections
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="block font-teletype text-[9px] text-muted-foreground uppercase print:text-black/70">
+                      Total Slots
+                    </span>
+                    <strong className="font-teletype text-[9px] text-foreground uppercase print:text-black">
+                      {allSchedules.length} Slots
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="block font-teletype text-[9px] text-muted-foreground uppercase print:text-black/70">
+                      Exceptions
+                    </span>
+                    <strong className="font-teletype text-[9px] font-bold text-primary print:text-black">
+                      {enrollments.length} Enrolled
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="block font-teletype text-[9px] text-muted-foreground uppercase print:text-black/70">
+                      Subjects
+                    </span>
+                    <strong className="font-teletype text-[9px] text-foreground uppercase print:text-black">
+                      {subjects.length} Catalog
+                    </strong>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div>
+                    <span className="block font-teletype text-[9px] text-muted-foreground uppercase print:text-black/70">
+                      Access
+                    </span>
+                    <strong className="font-teletype text-[9px] text-foreground uppercase print:text-black">
+                      Public Register
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="block font-teletype text-[9px] text-muted-foreground uppercase print:text-black/70">
+                      Term
+                    </span>
+                    <strong className="font-teletype text-[9px] text-foreground uppercase print:text-black">
+                      AY {academicYear}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="block font-teletype text-[9px] text-muted-foreground uppercase print:text-black/70">
+                      Sections
+                    </span>
+                    <strong className="font-teletype text-[9px] text-foreground uppercase print:text-black">
+                      {classSections.length} Active
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="block font-teletype text-[9px] text-muted-foreground uppercase print:text-black/70">
+                      Scheduled Slots
+                    </span>
+                    <strong className="font-teletype text-[9px] font-bold text-primary print:text-black">
+                      {allSchedules.length} Slots
+                    </strong>
+                  </div>
+                </>
+              )}
             </div>
           </div>
 
-          <div className="flex w-full flex-col justify-between gap-3 font-teletype text-xs lg:w-80">
+          <div className="flex w-full flex-col justify-between gap-2 font-teletype text-[9px] lg:w-80 print:hidden">
             <div>
-              <div className="mb-1 flex items-center justify-between font-teletype text-[10px] font-bold text-muted-foreground uppercase">
+              <div className="mb-0.5 flex items-center justify-between font-teletype text-[9px] font-bold text-muted-foreground uppercase">
                 <span>Academic Term</span>
                 <span className="text-primary">Official Record</span>
               </div>
-              <div className="border-2 border-foreground bg-secondary/50 p-2 text-center font-teletype font-bold text-foreground press-shadow-sm">
+              <div className="border-2 border-foreground bg-secondary/50 p-1.5 text-center font-teletype font-bold text-foreground press-shadow-sm">
                 AY {academicYear}
               </div>
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <Button
                 variant="default"
-                size="sm"
+                size="lg"
                 onClick={handlePrint}
                 className="w-full font-teletype text-xs font-bold uppercase press-shadow-sm"
               >
-                <Printer className="h-3.5 w-3.5" />
+                <Printer className="h-4 w-4" />
                 Print Timetable
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleRefresh}
-                disabled={isPending}
-                className="w-full font-teletype text-xs font-bold uppercase"
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                {isPending ? "Refreshing…" : "Refresh Register"}
               </Button>
             </div>
           </div>
@@ -404,15 +771,23 @@ export default function ScheduleClient({
       </section>
 
       {/* ── VIEW SWITCHER + FILTERS ────────────────────────────────────── */}
-      <section className="space-y-4 border-2 border-foreground bg-secondary/30 p-4 press-shadow sm:p-5">
-        <div className="flex flex-col justify-between gap-3 border-b-2 border-foreground/30 pb-3 md:flex-row md:items-center">
-          <div>
-            <span className="bg-foreground px-2 py-0.5 font-teletype text-[10px] font-bold tracking-wider text-background uppercase">
+      <section className="space-y-3 border-2 border-foreground bg-secondary/30 p-3 press-shadow sm:p-4 print:hidden">
+        <div className="flex flex-col justify-between gap-2 border-b-2 border-foreground/30 pb-2 md:flex-row md:items-center">
+          <div className="min-w-0">
+            <span className="bg-foreground px-2 py-0.5 font-teletype text-[9px] font-bold tracking-wider text-background uppercase">
               Timetable Desk
             </span>
-            <h3 className="mt-1 font-grotesque text-lg font-bold tracking-tight text-foreground uppercase sm:text-xl">
+            <h3 className="mt-0.5 font-grotesque text-base font-bold tracking-tight text-foreground uppercase sm:text-lg">
               {viewLabel}
             </h3>
+            <p className="mt-0.5 font-teletype text-[9px] tracking-wide text-muted-foreground uppercase">
+              {displayedSchedules.length} slot
+              {displayedSchedules.length === 1 ? "" : "s"} ·{" "}
+              {subjectRows.length} subject
+              {subjectRows.length === 1 ? "" : "s"} · {classSections.length} class
+              {classSections.length === 1 ? "" : "es"}
+              {hasActiveFilters ? " · filtered" : ""}
+            </p>
           </div>
 
           {isAdmin ? (
@@ -420,556 +795,481 @@ export default function ScheduleClient({
               variant="outline"
               size="xs"
               onClick={() => setRosterDialogOpen(true)}
-              className="font-teletype text-[10px] font-bold uppercase"
+              className="font-teletype text-[9px] font-bold uppercase"
             >
-              <Users className="h-3.5 w-3.5" />
+              <Users className="h-3 w-3" />
               Enrollment Register ({enrollments.length})
             </Button>
           ) : null}
         </div>
 
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-12 md:items-end">
-          <div className="space-y-1 md:col-span-5">
-            <span className="block font-teletype text-[10px] font-bold text-muted-foreground uppercase">
-              View
-            </span>
-            <div className="grid grid-cols-2 gap-1.5 font-teletype text-xs">
-              <ViewButton
-                active={viewFilter === "class"}
-                onClick={() => setViewFilter("class")}
-                label="By Class"
-              />
-              {canUsePersonal ? (
-                <ViewButton
-                  active={viewFilter === "my"}
-                  onClick={() => setViewFilter("my")}
-                  label="My Timetable"
-                />
-              ) : null}
-              <ViewButton
-                active={viewFilter === "faculty"}
-                onClick={() => setViewFilter("faculty")}
-                label="By Faculty"
-              />
-              {canUseMaster ? (
-                <ViewButton
-                  active={viewFilter === "master"}
-                  onClick={() => setViewFilter("master")}
-                  label="Master Register"
-                />
-              ) : null}
-            </div>
+        <div className="flex flex-row gap-2 items-end">
+          {/* ── Primary controls: scope (where offered) ── */}
+          <div className="min-w-[140px] flex-1 space-y-1">
+            <label
+              htmlFor="view-scope"
+              className="block font-teletype text-[9px] font-bold tracking-widest text-muted-foreground uppercase"
+            >
+              View schedules for
+            </label>
+            <Combobox
+              id="view-scope"
+              value={viewScope}
+              onValueChange={(next) => setViewScope(next as ViewScope)}
+              options={scopeOptions}
+              searchPlaceholder="Search views…"
+              size="sm"
+            />
           </div>
 
-          {viewFilter === "class" ? (
-            <div className="space-y-1 md:col-span-7">
-              <label
-                htmlFor="class-section-filter"
-                className="block font-teletype text-[10px] font-bold text-muted-foreground uppercase"
-              >
-                Class Section
-              </label>
-              <Select
-                id="class-section-filter"
-                value={selectedSectionId}
-                onChange={(event) => setSelectedSectionId(event.target.value)}
-                className="h-9 border-2 border-foreground py-1 text-xs"
-              >
-                {sectionOptions.length === 0 ? (
-                  <option value="">No class sections on file</option>
-                ) : null}
-                {sectionOptions.map((section) => (
-                  <option key={section.id} value={section.id}>
-                    {section.label}
-                  </option>
-                ))}
-              </Select>
-            </div>
+          {/* ── Cohort filters: course, major, year, section ── */}
+          {showCohortFilters ? (
+            <>
+              <div className="min-w-[140px] flex-1 space-y-1">
+                <label
+                  htmlFor="student-course-filter"
+                  className="block font-teletype text-[9px] font-bold tracking-widest text-muted-foreground uppercase"
+                >
+                  Course
+                </label>
+                <Combobox
+                  id="student-course-filter"
+                  value={studentCourseId}
+                  onValueChange={(courseId) => {
+                    setStudentCourseId(courseId);
+                    setStudentMajorId("");
+                  }}
+                  options={studentCourseOptions}
+                  searchPlaceholder="Search courses…"
+                  size="sm"
+                />
+              </div>
+
+              {hasMajorsForCourse ? (
+                <div className="min-w-[140px] flex-1 space-y-1">
+                  <label
+                    htmlFor="student-major-filter"
+                    className="block font-teletype text-[9px] font-bold tracking-widest text-muted-foreground uppercase"
+                  >
+                    Major
+                  </label>
+                  <Combobox
+                    id="student-major-filter"
+                    value={studentMajorId}
+                    onValueChange={setStudentMajorId}
+                    options={studentMajorOptions}
+                    searchPlaceholder="Search majors…"
+                    size="sm"
+                  />
+                </div>
+              ) : null}
+
+              <div className="min-w-[140px] flex-1 space-y-1">
+                <label
+                  htmlFor="student-year-filter"
+                  className="block font-teletype text-[9px] font-bold tracking-widest text-muted-foreground uppercase"
+                >
+                  Year Level
+                </label>
+                <Combobox
+                  id="student-year-filter"
+                  value={studentYearLevel}
+                  onValueChange={setStudentYearLevel}
+                  options={studentYearOptions}
+                  searchPlaceholder="Search year levels…"
+                  size="sm"
+                />
+              </div>
+
+              <div className="min-w-[140px] flex-1 space-y-1">
+                <label
+                  htmlFor="student-section-filter"
+                  className="block font-teletype text-[9px] font-bold tracking-widest text-muted-foreground uppercase"
+                >
+                  Section
+                </label>
+                <Combobox
+                  id="student-section-filter"
+                  value={studentSection}
+                  onValueChange={setStudentSection}
+                  options={studentSectionOptions}
+                  searchPlaceholder="Search sections…"
+                  size="sm"
+                />
+              </div>
+            </>
           ) : null}
 
-          {viewFilter === "faculty" ? (
-            <div className="space-y-1 md:col-span-7">
+          {/* ── Faculty filter (faculty scope only) ── */}
+          {effectiveScope === "faculty" ? (
+            <div className="min-w-[140px] flex-1 space-y-1">
               <label
                 htmlFor="faculty-filter"
-                className="block font-teletype text-[10px] font-bold text-muted-foreground uppercase"
+                className="block font-teletype text-[9px] font-bold tracking-widest text-muted-foreground uppercase"
               >
-                Instructional Faculty
+                Faculty member
               </label>
-              <Select
+              <Combobox
                 id="faculty-filter"
                 value={selectedFacultyId}
-                onChange={(event) => setSelectedFacultyId(event.target.value)}
-                className="h-9 border-2 border-foreground py-1 text-xs"
-              >
-                <option value="">All Instructional Staff</option>
-                {faculty.map((person) => (
-                  <option key={person.id} value={person.id}>
-                    {person.first_name} {person.last_name}
-                    {person.employee_id ? ` (EMP #${person.employee_id})` : ""}
-                  </option>
-                ))}
-              </Select>
+                onValueChange={setSelectedFacultyId}
+                options={faculty.map((person) => {
+                  const name = `${person.first_name} ${person.last_name}`;
+                  return {
+                    value: person.id,
+                    label: name,
+                    hint: person.employee_id
+                      ? `EMP #${person.employee_id}`
+                      : undefined,
+                  };
+                })}
+                searchPlaceholder="Search faculty…"
+                size="sm"
+              />
             </div>
           ) : null}
 
-          {viewFilter === "my" || viewFilter === "master" ? (
-            <p className="font-press-serif text-xs italic text-muted-foreground md:col-span-7">
-              {viewFilter === "my"
-                ? "Your own class load, plus any sit-in, added, or dropped subject exceptions."
-                : "Every subject assignment in the term, across all class sections."}
-            </p>
-          ) : null}
+          {/* ── Clear filter ── */}
+          {hasActiveFilters && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={clearFilters}
+              className="h-8 shrink-0 font-teletype text-[9px] font-bold whitespace-nowrap uppercase"
+            >
+              Clear filters
+            </Button>
+          )}
         </div>
       </section>
 
       {/* ── ADMIN DESK ─────────────────────────────────────────────────── */}
       {isAdmin ? (
-        <RegistrarDeskCard
-          classSections={classSections}
-          subjects={subjects}
-          students={students}
-          allSchedules={allSchedules}
-          onCreateSection={openCreateSection}
-          onCreateSubject={openCreateSubject}
-          onCreateAssignment={openCreateAssignment}
-          onCreateEnrollment={openCreateEnrollment}
-        />
+        <div className="print:hidden">
+          <RegistrarDeskCard
+            classSections={classSections}
+            subjects={subjects}
+            students={students}
+            allSchedules={allSchedules}
+            onCreateSection={openCreateSection}
+            onCreateSubject={openCreateSubject}
+            onCreateAssignment={openCreateAssignment}
+            onCreateEnrollment={openCreateEnrollment}
+          />
+        </div>
       ) : null}
 
-      {/* ── DAY FILTER + REGISTER ──────────────────────────────────────── */}
+      {/* ── DAY FILTER + MATRIX ────────────────────────────────────────── */}
       <section className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-foreground pb-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-foreground pb-2 print:border-black">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="bg-foreground px-2 py-1 font-teletype text-xs font-bold tracking-wider text-background uppercase">
-              Timetable Register
+            <span className="bg-foreground px-2 py-1 font-teletype text-xs font-bold tracking-wider text-background uppercase print:bg-black print:text-white">
+              Weekly Grid
             </span>
-            <span className="font-teletype text-xs text-muted-foreground uppercase">
-              {viewLabel} · {registerSchedules.length} class
-              {registerSchedules.length === 1 ? "" : "es"}
-              {selectedDay === "ALL" ? "" : ` on ${selectedDay}`}
+            <span className="font-teletype text-xs text-muted-foreground uppercase print:text-black">
+              {viewLabel} · {displayedSchedules.length} slot
+              {displayedSchedules.length === 1 ? "" : "s"}
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1 print:hidden">
             <span className="mr-1 font-teletype text-[10px] font-bold text-muted-foreground uppercase">
               Day
             </span>
-            {DAY_FILTERS.map((day) => (
-              <Button
-                key={day.value}
-                variant={selectedDay === day.value ? "default" : "outline"}
-                size="xs"
-                onClick={() => setSelectedDay(day.value)}
-                className="h-6 px-2 font-teletype text-[10px] font-bold"
-              >
-                {day.label}
-              </Button>
-            ))}
+            {DAY_FILTERS.map((day) => {
+              const isSelected = selectedDay === day.value;
+              const hasClasses = day.value === "ALL" ? displayedSchedules.length > 0 : scheduledDays.has(day.value);
+              const isToday = todayDayName === day.value;
+
+              return (
+                <Button
+                  key={day.value}
+                  variant={isSelected ? "default" : "outline"}
+                  size="xs"
+                  onClick={() => setSelectedDay(day.value)}
+                  className="relative h-6 px-2 font-teletype text-[10px] font-bold"
+                >
+                  <span>{day.label}</span>
+                  {hasClasses && day.value !== "ALL" ? (
+                    <span
+                      className="ml-1 size-1 rounded-full bg-primary"
+                      title="Classes scheduled on this day"
+                    />
+                  ) : null}
+                  {isToday ? (
+                    <span className="ml-0.5 text-[8px] opacity-75">•</span>
+                  ) : null}
+                </Button>
+              );
+            })}
           </div>
         </div>
 
-        {registerSchedules.length === 0 ? (
-          <CardEmptyState
-            icon={<CalendarDays className="h-5 w-5" />}
-            title="No scheduled classes"
-            description={
-              displayedSchedules.length > 0
-                ? `No class blocks fall on ${selectedDay}. Switch back to WEEK or pick another day.`
-                : viewFilter === "class"
-                  ? sectionOptions.length === 0
-                    ? "No class sections are on file for this term. An admin can create one from the registrar controls, then assign its subjects."
-                    : "This class section has no subject assignments yet. An admin can assign subjects from the registrar controls."
-                  : viewFilter === "my"
-                    ? "Your class load has no scheduled slots yet. Once an admin assigns subjects to your class section, they appear here."
-                    : "There are no timetable entries for this view in the current term."
-            }
-          />
-        ) : (
-          <ScheduleRegister
-            schedules={registerSchedules}
-            isAdmin={isAdmin}
-            onDelete={handleDeleteAssignment}
-          />
-        )}
+        {/* Scopes stay locked until the reader names what they want to see */}
+        {lockedNotice ? (
+          <div className="border-2 border-dashed border-foreground/40 bg-secondary/20 px-3 py-2 font-teletype text-[10px] leading-relaxed tracking-label text-muted-foreground uppercase print:hidden">
+            {lockedNotice}
+          </div>
+        ) : null}
+
+        {/* Weekly timetable grid — always rendered (empty cells when no schedule) */}
+        <ScheduleMatrix
+          schedules={displayedSchedules}
+          timeSlots={timeSlots}
+          days={displayedDays}
+          isAdmin={isAdmin}
+          onDelete={handleDeleteAssignment}
+        />
       </section>
 
-      {/* ── THREE PANELS ───────────────────────────────────────────────── */}
-      <section className="grid grid-cols-1 gap-6 md:grid-cols-3">
-        {/* Subject register */}
-        <article className="flex flex-col border-2 border-foreground bg-card p-5 press-shadow">
-          <div className="mb-3 border-b-2 border-foreground pb-2">
-            <span className="block font-teletype text-[10px] font-bold tracking-wider text-primary uppercase">
-              Curricular Load
-            </span>
-            <h3 className="font-grotesque text-xl font-bold tracking-tight text-foreground uppercase">
-              Subject Register
-            </h3>
-          </div>
-
-          {subjectRows.length === 0 ? (
-            <p className="font-press-serif text-xs italic text-muted-foreground">
-              No subjects are attached to this view yet.
-            </p>
-          ) : (
-            <div className="space-y-2">
-              {subjectRows.map((row) => (
-                <div
-                  key={row.subject?.id ?? row.slots[0]?.subject_id}
-                  className="border-2 border-foreground bg-card p-2 font-teletype text-xs"
-                >
-                  <div className="flex items-center justify-between gap-2 font-bold">
-                    <span className="text-primary">
-                      {row.subject?.code ?? "SUBJ"}
-                    </span>
-                    <span>{row.subject?.units ?? 0} units</span>
-                  </div>
-                  <div className="font-press-serif text-[11px] font-bold text-foreground">
-                    {row.subject?.name ?? "Untitled subject"}
-                  </div>
-                  {isAdmin && row.subject ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingSubject(row.subject);
-                        setSubjectDialogOpen(true);
-                      }}
-                      className="mt-1 border border-foreground/40 px-1 font-teletype text-[8px] font-bold uppercase hover:bg-foreground hover:text-background"
-                    >
-                      Edit subject
-                    </button>
-                  ) : null}
-                  <div className="mt-1 space-y-0.5 text-[10px] text-muted-foreground">
-                    {row.slots.map((slot) => (
-                      <div
-                        key={slot.id}
-                        className="flex items-center justify-between gap-2"
-                      >
-                        <span>
-                          {slot.day_of_week} {slot.start_time.slice(0, 5)}–
-                          {slot.end_time.slice(0, 5)}
-                        </span>
-                        <span>{slot.room ?? "Room TBD"}</span>
-                        {isAdmin ? (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingAssignment(slot);
-                              setAssignmentDialogOpen(true);
-                            }}
-                            className="border border-foreground/40 px-1 font-teletype text-[8px] font-bold uppercase hover:bg-foreground hover:text-background"
-                          >
-                            Edit
-                          </button>
-                        ) : null}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <div className="mt-auto space-y-2 pt-4">
-            <div className="flex items-center justify-between border-t border-foreground/30 pt-2 font-teletype text-[10px] font-bold uppercase">
-              <span className="text-muted-foreground">Total units</span>
-              <span className="text-foreground">
-                {subjectRows.reduce(
-                  (total, row) => total + (row.subject?.units ?? 0),
-                  0,
-                )}
+      {/* ── TWO PANELS ─────────────────────────────────────────────────── */}
+      <section className="grid grid-cols-1 gap-6 md:grid-cols-2 print:grid-cols-1 print:gap-4">
+        {/* Curricular Load Card */}
+        <Card className="border-2 border-foreground bg-card press-shadow print:border-black print:press-shadow-none">
+          <CardHeader className="border-b-2 border-foreground pb-3 print:border-black">
+            <div className="flex items-center justify-between">
+              <span className="font-teletype text-[9px] font-bold tracking-wider text-primary uppercase print:text-black">
+                Curricular Load
               </span>
+              <Badge variant="outline" size="sm" className="font-teletype text-[8px] font-bold uppercase print:border-black">
+                {subjectRows.length} {subjectRows.length === 1 ? "Subject" : "Subjects"}
+              </Badge>
+            </div>
+            <CardTitle className="font-grotesque text-xl font-bold uppercase text-foreground print:text-black">
+              Subject Register
+            </CardTitle>
+            <CardDescription>
+              Official breakdown of lectures, laboratory practicums, and credit units.
+            </CardDescription>
+          </CardHeader>
+
+          <CardContent className="pt-4">
+            {subjectRows.length === 0 ? (
+              <CardEmptyState
+                icon={<BookOpen className="size-5" />}
+                title="No Curricular Load"
+                description="No subjects are attached to this view. Choose a class section or faculty member to inspect the weekly syllabus."
+              />
+            ) : (
+              <div className="press-scrollbar max-h-96 space-y-2.5 overflow-y-auto pr-1 print:max-h-none print:overflow-visible">
+                {subjectRows.map((row) => (
+                  <div
+                    key={row.subject?.id ?? row.slots[0]?.subject_id}
+                    className="border-2 border-foreground/40 bg-secondary/15 p-2.5 font-teletype text-xs print:border-black"
+                  >
+                    <div className="flex items-center justify-between gap-2 font-bold">
+                      <span className="font-grotesque text-sm font-bold tracking-wide text-primary print:text-black">
+                        {row.subject?.code ?? "SUBJ"}
+                      </span>
+                      <Badge variant="secondary" size="sm" className="font-teletype text-[8px] font-bold uppercase">
+                        {formatUnits(row.subject?.units ?? 0)} units
+                      </Badge>
+                    </div>
+
+                    <div className="mt-0.5">
+                      <span className="font-press-serif text-xs font-bold text-foreground print:text-black">
+                        {row.subject?.name ?? "Untitled subject"}
+                      </span>
+                    </div>
+
+                    {isAdmin && row.subject ? (
+                      <div className="mt-1 print:hidden">
+                        <Button
+                          variant="outline"
+                          size="xs"
+                          onClick={() => {
+                            setEditingSubject(row.subject);
+                            setSubjectDialogOpen(true);
+                          }}
+                          className="h-5 px-1.5 font-teletype text-[8px] font-bold uppercase"
+                        >
+                          Edit Subject
+                        </Button>
+                      </div>
+                    ) : null}
+
+                    <div className="mt-2 space-y-1 border-t border-dashed border-foreground/20 pt-1.5 text-[10px] text-muted-foreground print:text-black">
+                      {row.slots.map((slot) => (
+                        <div
+                          key={slot.id}
+                          className="flex items-center justify-between gap-2 border-b border-foreground/10 pb-0.5 last:border-b-0"
+                        >
+                          <div className="flex items-center gap-1.5">
+                            <span className="border border-foreground/30 px-1 py-px font-teletype text-[8px] font-bold uppercase">
+                              {subjectTypeShort(slot.subject_type)}
+                            </span>
+                            <span>
+                              {slot.day_of_week} {slot.start_time.slice(0, 5)}–
+                              {slot.end_time.slice(0, 5)}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-bold text-foreground print:text-black">
+                              {slot.room ?? "Room TBD"}
+                            </span>
+                            {isAdmin ? (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingAssignment(slot);
+                                  setAssignmentDialogOpen(true);
+                                }}
+                                className="border border-foreground/40 px-1 font-teletype text-[8px] font-bold uppercase hover:bg-foreground hover:text-background print:hidden"
+                              >
+                                Edit
+                              </button>
+                            ) : null}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+
+          <CardFooter className="flex flex-col gap-2 border-t-2 border-foreground pt-3 print:border-black">
+            <div className="flex w-full items-center justify-between font-teletype text-[10px] font-bold uppercase">
+              <span className="text-muted-foreground print:text-black/70">Total Accredited Credits</span>
+              <span className="text-foreground text-sm print:text-black">
+                {formatUnits(totalCredits)} UNITS
+              </span>
+            </div>
+            <div className="flex w-full items-center justify-between font-teletype text-[9px] text-muted-foreground print:text-black/70">
+              <span>Weekly Lecture: {lectureHours} hrs</span>
+              <span>•</span>
+              <span>Weekly Lab: {labHours} hrs</span>
+              <span>•</span>
+              <span>Total: {totalWeeklyHours} hrs/wk</span>
             </div>
             {isAdmin ? (
               <Button
                 variant="outline"
                 size="xs"
-                onClick={() => {
-                  setEditingSubject(null);
-                  setSubjectDialogOpen(true);
-                }}
-                className="w-full font-teletype text-[10px] font-bold uppercase"
+                onClick={openCreateSubject}
+                className="w-full font-teletype text-[10px] font-bold uppercase print:hidden"
               >
                 + Add Subject to Catalog
               </Button>
             ) : null}
-          </div>
-        </article>
+          </CardFooter>
+        </Card>
 
-        {/* Roster / exceptions */}
-        <article className="flex flex-col border-2 border-foreground bg-card p-5 press-shadow">
-          <div className="mb-3 border-b-2 border-foreground pb-2">
-            <span className="block font-teletype text-[10px] font-bold tracking-wider text-primary uppercase">
-              Attendance Roll
-            </span>
-            <h3 className="font-grotesque text-xl font-bold tracking-tight text-foreground uppercase">
-              {viewFilter === "class"
-                ? "Class Roster"
-                : viewFilter === "my"
-                  ? userInfo.role === "faculty"
-                    ? "Teaching Load"
-                    : "My Exceptions"
-                  : viewFilter === "faculty"
-                    ? "Assigned Classes"
-                    : "Register Summary"}
-            </h3>
-          </div>
+        {/* Term Directory / Summary Card */}
+        <Card className="border-2 border-foreground bg-card press-shadow print:border-black print:press-shadow-none">
+          <CardHeader className="border-b-2 border-foreground pb-3 print:border-black">
+            <div className="flex items-center justify-between">
+              <span className="font-teletype text-[9px] font-bold tracking-wider text-primary uppercase print:text-black">
+                Registrar Record
+              </span>
+              <Badge variant="outline" size="sm" className="font-teletype text-[8px] font-bold uppercase print:border-black">
+                AY {academicYear}
+              </Badge>
+            </div>
+            <CardTitle className="font-grotesque text-xl font-bold uppercase text-foreground print:text-black">
+              {isAdmin ? "Class Section Directory" : "Academic Term Summary"}
+            </CardTitle>
+            <CardDescription>
+              {isAdmin
+                ? "Manage published class sections, cohort advisers, and curricular capacity."
+                : "Term statistics and registrar guidelines for instructional timetables."}
+            </CardDescription>
+          </CardHeader>
 
-          {viewFilter === "class" ? (
-            !isAdmin ? (
-              activeSection ? (
-                <div className="space-y-2 font-teletype text-xs">
-                  <div className="border-2 border-dashed border-foreground/40 bg-secondary/20 p-2">
-                    <span className="block text-[10px] font-bold text-muted-foreground uppercase">
-                      Class Adviser
-                    </span>
-                    <strong className="block text-foreground">
-                      {activeSection.adviser
-                        ? `${activeSection.adviser.first_name} ${activeSection.adviser.last_name}`
-                        : "No adviser assigned"}
-                    </strong>
-                  </div>
-                  <SummaryRow
-                    label="Subjects assigned"
-                    value={activeSection.subject_count ?? 0}
-                  />
-                  <SummaryRow
-                    label="Students enrolled"
-                    value={activeSection.student_count ?? 0}
-                  />
-                  <p className="font-press-serif text-[11px] italic leading-relaxed text-muted-foreground">
-                    The class roll — student names and student numbers — is kept
-                    by the registrar and is not published on the public
-                    timetable.
+          <CardContent className="pt-4">
+            {isAdmin ? (
+              classSections.length === 0 ? (
+                <CardEmptyState
+                  icon={<Building className="size-5" />}
+                  title="No Class Sections"
+                  description="No class sections are recorded for this academic year. Create a cohort to begin scheduling."
+                />
+              ) : (
+                <ul className="press-scrollbar max-h-96 space-y-2 overflow-y-auto pr-1 print:max-h-none print:overflow-visible">
+                  {classSections.map((section) => (
+                    <li
+                      key={section.id}
+                      className="border-2 border-foreground/40 bg-secondary/15 p-2.5 print:border-black"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="font-teletype text-xs">
+                          <strong className="block font-grotesque text-sm font-bold text-foreground uppercase print:text-black">
+                            {formatSection(section)}
+                          </strong>
+                          <span className="text-[10px] text-muted-foreground print:text-black">
+                            {section.adviser
+                              ? `Adviser: ${section.adviser.first_name} ${section.adviser.last_name}`
+                              : "No adviser assigned"}
+                          </span>
+                          <span className="mt-1 flex gap-2 text-[10px] text-muted-foreground print:text-black">
+                            <span>{section.subject_count ?? 0} subjects</span>
+                            <span>·</span>
+                            <span>{section.student_count ?? 0} students</span>
+                          </span>
+                        </div>
+                        <div className="flex shrink-0 flex-col gap-1 print:hidden">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="xs"
+                            onClick={() => {
+                              setEditingSection(section);
+                              setSectionDialogOpen(true);
+                            }}
+                            className="h-6 font-teletype text-[9px] font-bold uppercase"
+                          >
+                            Edit
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            size="xs"
+                            onClick={() => handleDeleteSection(section)}
+                            className="h-6 font-teletype text-[9px] font-bold uppercase"
+                          >
+                            Delete
+                          </Button>
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )
+            ) : (
+              <div className="space-y-4">
+                <ul className="space-y-2 font-teletype text-xs">
+                  <SummaryRow label="Registered Class Sections" value={classSections.length} />
+                  <SummaryRow label="Weekly Curricular Slots" value={allSchedules.length} />
+                  <SummaryRow label="Subject Catalog Offerings" value={subjects.length} />
+                  <SummaryRow label="Official Student Body" value={totalStudents} />
+                </ul>
+                <div className="border-t-2 border-dashed border-foreground/30 pt-3">
+                  <p className="font-press-serif text-xs italic leading-relaxed text-muted-foreground print:text-black">
+                    ✦ Regular curricular load is automatically mapped from each class section&apos;s
+                    published syllabus. Irregular student exceptions — sit-in approvals, added subjects,
+                    and dropped subjects — are preserved in the exception register under CIT Academic Folio 18.
                   </p>
                 </div>
-              ) : (
-                <p className="font-press-serif text-xs italic text-muted-foreground">
-                  No class section selected.
-                </p>
-              )
-            ) : roster.length === 0 ? (
-              <p className="font-press-serif text-xs italic text-muted-foreground">
-                No students match this class cohort yet.
-              </p>
-            ) : (
-              <ul className="divide-y divide-dashed divide-foreground/30">
-                {roster.map((student) => (
-                  <li
-                    key={student.id}
-                    className="flex items-center justify-between gap-2 py-1.5 font-teletype text-xs"
-                  >
-                    <span>
-                      <strong className="block text-foreground">
-                        {student.last_name}, {student.first_name}
-                      </strong>
-                      <span className="text-[10px] text-muted-foreground">
-                        {student.student_id
-                          ? `#${student.student_id}`
-                          : "No student ID"}
-                      </span>
-                    </span>
-                    <Badge
-                      variant="outline"
-                      size="sm"
-                      className="font-teletype text-[8px] font-bold uppercase"
-                    >
-                      {student.section ?? "—"}
-                    </Badge>
-                  </li>
-                ))}
-              </ul>
-            )
-          ) : null}
+              </div>
+            )}
+          </CardContent>
 
-          {viewFilter === "my" && userInfo.role !== "faculty" ? (
-            enrollments.length === 0 ? (
-              <p className="font-press-serif text-xs italic text-muted-foreground">
-                No sit-in, added, or dropped subjects on file. Your timetable is
-                the regular class load.
-              </p>
-            ) : (
-              <ul className="space-y-2">
-                {enrollments.map((enrollment) => (
-                  <li
-                    key={enrollment.id}
-                    className="border-2 border-foreground/40 bg-secondary/20 p-2 font-teletype text-xs"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <strong className="text-primary">
-                        {enrollment.subjects?.code ?? "SUBJ"}
-                      </strong>
-                      <Badge
-                        variant="outline"
-                        size="sm"
-                        className="font-teletype text-[8px] font-bold uppercase"
-                      >
-                        {enrollment.enrollment_type.replace("_", "-")}
-                      </Badge>
-                    </div>
-                    <span className="block font-press-serif text-[11px] italic text-muted-foreground">
-                      {enrollment.subjects?.name ?? "Subject"}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )
-          ) : null}
-
-          {viewFilter === "faculty" ||
-          (viewFilter === "my" && userInfo.role === "faculty") ? (
-            facultyClasses.length === 0 ? (
-              <p className="font-press-serif text-xs italic text-muted-foreground">
-                No classes assigned for the current term.
-              </p>
-            ) : (
-              <ul className="divide-y divide-dashed divide-foreground/30">
-                {facultyClasses.map((row) => (
-                  <li
-                    key={row.class_section_id}
-                    className="py-1.5 font-teletype text-xs"
-                  >
-                    <strong className="block text-foreground">
-                      {row.courses?.code ?? "CLASS"}
-                      {row.majors?.code ? ` ${row.majors.code}` : ""} —{" "}
-                      {row.year_level} Sec {row.section}
-                    </strong>
-                    <span className="text-[10px] text-muted-foreground">
-                      {row.subjects?.code ?? "Subject"}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )
-          ) : null}
-
-          {viewFilter === "master" ? (
-            <ul className="space-y-1 font-teletype text-xs">
-              <SummaryRow label="Class sections" value={classSections.length} />
-              <SummaryRow
-                label="Subject assignments"
-                value={allSchedules.length}
-              />
-              <SummaryRow
-                label="Registered students"
-                value={totalStudents}
-              />
-              <SummaryRow
-                label="Student exceptions"
-                value={enrollments.length}
-              />
-            </ul>
-          ) : null}
-
-          <div className="mt-auto flex items-center gap-2 border-t border-foreground/30 pt-3">
-            <Users className="h-4 w-4 text-muted-foreground" />
-            <span className="font-teletype text-[10px] uppercase text-muted-foreground">
-              {viewFilter === "class"
-                ? isAdmin
-                  ? `${roster.length} student${roster.length === 1 ? "" : "s"} in this cohort`
-                  : `${activeSection?.student_count ?? 0} students in this cohort`
-                : viewFilter === "my"
-                  ? `${personalSchedules.length} scheduled slot${personalSchedules.length === 1 ? "" : "s"}`
-                  : `${totalStudents} students on the register`}
+          <CardFooter className="mt-auto flex items-center justify-between border-t-2 border-foreground pt-3 font-teletype text-[9px] text-muted-foreground uppercase print:border-black print:text-black">
+            <span className="flex items-center gap-1.5">
+              <GraduationCap className="h-3.5 w-3.5 text-primary print:text-black" />
+              <span>AY {academicYear} Official Syllabus</span>
             </span>
-          </div>
-        </article>
-
-        {/* Registrar directory / summary */}
-        <article className="flex flex-col border-2 border-foreground bg-card p-5 press-shadow">
-          <div className="mb-3 border-b-2 border-foreground pb-2">
-            <span className="block font-teletype text-[10px] font-bold tracking-wider text-primary uppercase">
-              Registrar Record
-            </span>
-            <h3 className="font-grotesque text-xl font-bold tracking-tight text-foreground uppercase">
-              {isAdmin ? "Class Section Directory" : "Term Summary"}
-            </h3>
-          </div>
-
-          {isAdmin ? (
-            classSections.length === 0 ? (
-              <p className="font-press-serif text-xs italic text-muted-foreground">
-                No class sections on file. Create one to begin scheduling.
-              </p>
-            ) : (
-              <ul className="space-y-2">
-                {classSections.map((section) => (
-                  <li
-                    key={section.id}
-                    className="border-2 border-foreground/40 bg-secondary/20 p-2"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="font-teletype text-xs">
-                        <strong className="block text-foreground">
-                          {formatSection(section)}
-                        </strong>
-                        <span className="text-[10px] text-muted-foreground">
-                          {section.adviser
-                            ? `Adviser: ${section.adviser.first_name} ${section.adviser.last_name}`
-                            : "No adviser assigned"}
-                        </span>
-                        <span className="mt-0.5 flex gap-2 text-[10px] text-muted-foreground">
-                          <span>{section.subject_count ?? 0} subjects</span>
-                          <span>·</span>
-                          <span>{section.student_count ?? 0} students</span>
-                        </span>
-                      </div>
-                      <div className="flex shrink-0 flex-col gap-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingSection(section);
-                            setSectionDialogOpen(true);
-                          }}
-                          className="border border-foreground px-1.5 py-0.5 font-teletype text-[9px] font-bold uppercase hover:bg-foreground hover:text-background"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteSection(section)}
-                          className="border border-destructive/50 px-1.5 py-0.5 font-teletype text-[9px] font-bold text-destructive uppercase hover:bg-destructive/10"
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )
-          ) : (
-            <div className="space-y-3">
-              <ul className="space-y-1 font-teletype text-xs">
-                <SummaryRow label="Class sections" value={classSections.length} />
-                <SummaryRow
-                  label="Subject slots"
-                  value={allSchedules.length}
-                />
-                <SummaryRow label="Subjects" value={subjects.length} />
-                <SummaryRow label="Students" value={totalStudents} />
-              </ul>
-              <p className="border-t border-foreground/30 pt-2 font-press-serif text-[11px] italic leading-relaxed text-muted-foreground">
-                Regular load is derived from each class section&apos;s subject
-                assignments. Student exceptions — sit-ins, added subjects, and
-                dropped subjects — are recorded separately so one irregular
-                student never changes the rest of the class timetable.
-              </p>
-            </div>
-          )}
-
-          <div className="mt-auto flex items-center gap-2 border-t border-foreground/30 pt-3">
-            <GraduationCap className="h-4 w-4 text-muted-foreground" />
-            <span className="font-teletype text-[10px] uppercase text-muted-foreground">
-              AY {academicYear} · Registrar archive
-            </span>
-          </div>
-        </article>
+            <span>CIT Registrar Archive</span>
+          </CardFooter>
+        </Card>
       </section>
 
-      <footer className="flex flex-col items-center justify-between gap-2 border-t-2 border-foreground pt-3 font-teletype text-[10px] text-muted-foreground uppercase sm:flex-row">
-        <span>Official class timetable · College of Industrial Technology</span>
+      <footer className="flex flex-col items-center justify-between gap-2 border-t-2 border-foreground pt-3 font-teletype text-[10px] text-muted-foreground uppercase sm:flex-row print:border-black print:text-black">
+        <span>Official Class Timetable • College of Industrial Technology</span>
         <span>
-          {viewLabel} · AY {academicYear}
+          {viewLabel} • Term AY {academicYear}
         </span>
       </footer>
 
@@ -1042,36 +1342,11 @@ export default function ScheduleClient({
   );
 }
 
-function ViewButton({
-  active,
-  onClick,
-  label,
-}: {
-  active: boolean;
-  onClick: () => void;
-  label: string;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        "border-2 border-foreground px-2 py-1.5 text-center font-teletype text-xs font-bold uppercase transition-all",
-        active
-          ? "bg-primary text-primary-foreground press-shadow-sm"
-          : "bg-card text-foreground hover:bg-secondary",
-      )}
-    >
-      {label}
-    </button>
-  );
-}
-
 function SummaryRow({ label, value }: { label: string; value: number }) {
   return (
-    <li className="flex items-center justify-between gap-2 border-b border-dashed border-foreground/20 py-1 last:border-b-0">
-      <span className="text-muted-foreground uppercase">{label}</span>
-      <strong className="text-foreground">{value}</strong>
+    <li className="flex items-center justify-between gap-2 border-b border-dashed border-foreground/20 py-1.5 last:border-b-0 print:border-black/30">
+      <span className="text-muted-foreground uppercase print:text-black/70">{label}</span>
+      <strong className="font-grotesque text-sm font-bold text-foreground print:text-black">{value}</strong>
     </li>
   );
 }

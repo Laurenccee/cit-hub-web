@@ -31,6 +31,7 @@ export const dynamic = "force-dynamic";
 const ACADEMIC_YEAR = "2026-27";
 
 const TIME_SLOTS: string[] = [
+  "07:00",
   "08:00",
   "09:00",
   "10:00",
@@ -40,6 +41,7 @@ const TIME_SLOTS: string[] = [
   "14:00",
   "15:00",
   "16:00",
+  "17:00",
 ];
 
 export interface ScheduleUserInfo {
@@ -87,7 +89,7 @@ export default async function SchedulePage() {
     name: "Public Reading Room",
     identifier: "GUEST",
     role: "guest",
-    subtitle: "Master class timetable · the register is open to the public.",
+    subtitle: "Class timetable · the register is open to the public.",
   };
 
   let personalSchedules: ClassSchedule[] = [];
@@ -109,6 +111,16 @@ export default async function SchedulePage() {
     const student = data as unknown as StudentRow | null;
 
     if (student) {
+      defaultSectionId = await resolveClassSectionId(
+        {
+          course_id: student.course_id,
+          major_id: student.major_id,
+          year_level: student.year_level,
+          section: student.section,
+        },
+        ACADEMIC_YEAR,
+      );
+
       const course = student.courses
         ? `${student.courses.code} — ${student.courses.name}`
         : "Course not recorded";
@@ -126,17 +138,8 @@ export default async function SchedulePage() {
           student.year_level && student.section
             ? `${student.year_level} · Section ${student.section}`
             : "Year and section not recorded",
+        classSectionId: defaultSectionId,
       };
-
-      defaultSectionId = await resolveClassSectionId(
-        {
-          course_id: student.course_id,
-          major_id: student.major_id,
-          year_level: student.year_level,
-          section: student.section,
-        },
-        ACADEMIC_YEAR,
-      );
     } else {
       userInfo = {
         id: current.user.id,
@@ -185,11 +188,15 @@ export default async function SchedulePage() {
       personalSchedules = load.data;
     }
   } else if (isAdmin && current?.user) {
-    const { data } = await supabase
-      .from("personnel")
-      .select("id, first_name, last_name, employee_id, ranks ( name )")
-      .eq("id", current.user.id)
-      .maybeSingle();
+    const [{ data }, load] = await Promise.all([
+      supabase
+        .from("personnel")
+        .select("id, first_name, last_name, employee_id, ranks ( name )")
+        .eq("id", current.user.id)
+        .maybeSingle(),
+      // Admins may also carry a teaching load; their default view is their own.
+      getFacultySchedule(current.user.id, ACADEMIC_YEAR),
+    ]);
 
     const person = data as unknown as PersonnelRow | null;
 
@@ -207,6 +214,10 @@ export default async function SchedulePage() {
         "Curricular Directorate · timetable and enrollment authority",
       detail: "Full read and write access to the class register.",
     };
+
+    if (load.success) {
+      personalSchedules = load.data;
+    }
   }
 
   const [
