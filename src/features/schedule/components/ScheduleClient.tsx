@@ -20,12 +20,14 @@ import type {
 import {
   deriveScheduleView,
   formatSection,
+  getCohortFilterOptions,
   getDefaultScheduleScope,
   summarizeSchedule,
   type ScheduleViewScope,
 } from "../utils/schedule-view";
 import {
   scheduleDialogReducer,
+  type AssignmentPrefill,
   type ScheduleDialogEntry,
 } from "../utils/schedule-dialog-state";
 import RegistrarDeskCard from "./RegistrarDeskCard";
@@ -39,6 +41,7 @@ interface ScheduleClientProps {
   userInfo: ScheduleUserInfo;
   isAdmin: boolean;
   academicYear: string;
+  printedDate: string;
   timeSlots: string[];
   subjects: Subject[];
   courses: CourseOption[];
@@ -56,6 +59,7 @@ export default function ScheduleClient({
   userInfo,
   isAdmin,
   academicYear,
+  printedDate,
   timeSlots,
   subjects,
   courses,
@@ -98,66 +102,23 @@ export default function ScheduleClient({
 
   const [activeDialog, dispatchDialog] = useReducer(scheduleDialogReducer, null);
 
-  const studentCourseOptions = useMemo(() => {
-    const seen = new Set<string>();
-    const options: Array<{ value: string; label: string }> = [];
-    for (const section of classSections) {
-      if (section.course_id && !seen.has(section.course_id)) {
-        seen.add(section.course_id);
-        const course = courses.find((option) => option.id === section.course_id);
-        options.push({
-          value: section.course_id,
-          label: course?.code ?? section.course_id,
-        });
-      }
-    }
-    return options;
-  }, [classSections, courses]);
-
-  const studentMajorOptions = useMemo(() => {
-    const seen = new Set<string>();
-    const options: Array<{ value: string; label: string }> = [];
-    for (const section of classSections) {
-      if (studentCourseId && section.course_id !== studentCourseId) continue;
-      if (section.major_id && !seen.has(section.major_id)) {
-        seen.add(section.major_id);
-        const major = majors.find((option) => option.id === section.major_id);
-        options.push({
-          value: section.major_id,
-          label: major?.code ?? section.major_id,
-        });
-      }
-    }
-    return options;
-  }, [classSections, majors, studentCourseId]);
-
-  const hasMajorsForCourse = studentMajorOptions.length > 0;
-  const studentYearOptions = useMemo(() => {
-    const seen = new Set<string>();
-    const options: Array<{ value: string; label: string }> = [];
-    for (const section of classSections) {
-      if (section.year_level && !seen.has(section.year_level)) {
-        seen.add(section.year_level);
-        options.push({ value: section.year_level, label: section.year_level });
-      }
-    }
-    return options;
-  }, [classSections]);
-
-  const studentSectionOptions = useMemo(() => {
-    const seen = new Set<string>();
-    const options: Array<{ value: string; label: string }> = [];
-    for (const section of classSections) {
-      if (section.section && !seen.has(section.section)) {
-        seen.add(section.section);
-        options.push({
-          value: section.section,
-          label: `Sec ${section.section}`,
-        });
-      }
-    }
-    return options;
-  }, [classSections]);
+  const cohortOptions = useMemo(
+    () =>
+      getCohortFilterOptions(classSections, courses, majors, {
+        studentCourseId,
+        studentMajorId,
+        studentYearLevel,
+      }),
+    [classSections, courses, majors, studentCourseId, studentMajorId, studentYearLevel],
+  );
+  const {
+    courseOptions: studentCourseOptions,
+    majorOptions: studentMajorOptions,
+    yearOptions: studentYearOptions,
+    sectionOptions: studentSectionOptions,
+    quickSectionOptions,
+    hasMajorsForCourse,
+  } = cohortOptions;
 
   const scheduleView = useMemo(
     () =>
@@ -342,12 +303,88 @@ export default function ScheduleClient({
     academic_year: section.academic_year,
   }));
 
+  const handleQuickSectionChange = (sectionId: string) => {
+    const target = classSections.find((s) => s.id === sectionId);
+    if (!target) return;
+    setStudentCourseId(target.course_id ?? "");
+    setStudentMajorId(target.major_id ?? "");
+    setStudentYearLevel(target.year_level);
+    setStudentSection(target.section);
+  };
+
+  const handleStudentCourseChange = (courseId: string) => {
+    setStudentCourseId(courseId);
+    setStudentMajorId("");
+    const nextYears = getCohortFilterOptions(classSections, courses, majors, {
+      studentCourseId: courseId,
+      studentMajorId: "",
+      studentYearLevel: "",
+    }).yearOptions;
+    const validYear = nextYears.some((y) => y.value === studentYearLevel)
+      ? studentYearLevel
+      : nextYears[0]?.value ?? "";
+    setStudentYearLevel(validYear);
+
+    const nextSections = getCohortFilterOptions(classSections, courses, majors, {
+      studentCourseId: courseId,
+      studentMajorId: "",
+      studentYearLevel: validYear,
+    }).sectionOptions;
+    if (!nextSections.some((s) => s.value === studentSection)) {
+      setStudentSection(nextSections[0]?.value ?? "");
+    }
+  };
+
+  const handleStudentMajorChange = (majorId: string) => {
+    setStudentMajorId(majorId);
+    const nextYears = getCohortFilterOptions(classSections, courses, majors, {
+      studentCourseId,
+      studentMajorId: majorId,
+      studentYearLevel: "",
+    }).yearOptions;
+    const validYear = nextYears.some((y) => y.value === studentYearLevel)
+      ? studentYearLevel
+      : nextYears[0]?.value ?? "";
+    setStudentYearLevel(validYear);
+
+    const nextSections = getCohortFilterOptions(classSections, courses, majors, {
+      studentCourseId,
+      studentMajorId: majorId,
+      studentYearLevel: validYear,
+    }).sectionOptions;
+    if (!nextSections.some((s) => s.value === studentSection)) {
+      setStudentSection(nextSections[0]?.value ?? "");
+    }
+  };
+
+  const handleStudentYearChange = (yearLevel: string) => {
+    setStudentYearLevel(yearLevel);
+    const nextSections = getCohortFilterOptions(classSections, courses, majors, {
+      studentCourseId,
+      studentMajorId,
+      studentYearLevel: yearLevel,
+    }).sectionOptions;
+    if (!nextSections.some((s) => s.value === studentSection)) {
+      setStudentSection(nextSections[0]?.value ?? "");
+    }
+  };
+
+  const activeSectionId =
+    selectedSection?.id ?? defaultSectionId ?? classSections[0]?.id ?? "";
+
   const openCreateSubject = () =>
     openDialog({ kind: "subject", subject: null });
   const openCreateSection = () =>
     openDialog({ kind: "section", section: null });
-  const openCreateAssignment = () =>
-    openDialog({ kind: "assignment", assignment: null });
+  const openCreateAssignment = (prefill?: AssignmentPrefill) =>
+    openDialog({
+      kind: "assignment",
+      assignment: null,
+      prefill: {
+        classSectionId: activeSectionId || undefined,
+        ...prefill,
+      },
+    });
   const openCreateEnrollment = () =>
     openDialog({ kind: "enrollment", enrollment: null });
 
@@ -356,6 +393,7 @@ export default function ScheduleClient({
       <ScheduleProfileCard
         userInfo={userInfo}
         academicYear={academicYear}
+        printedDate={printedDate}
         viewLabel={viewLabel}
         defaultSection={defaultSection}
         totalCredits={scheduleSummary.totalCredits}
@@ -383,6 +421,9 @@ export default function ScheduleClient({
         onViewScopeChange={setViewScope}
         showCohortFilters={viewScope === "students"}
         faculty={faculty}
+        selectedSectionId={selectedSection?.id ?? ""}
+        quickSectionOptions={quickSectionOptions}
+        onQuickSectionChange={handleQuickSectionChange}
         studentCourseId={studentCourseId}
         studentMajorId={studentMajorId}
         studentYearLevel={studentYearLevel}
@@ -393,12 +434,9 @@ export default function ScheduleClient({
         studentYearOptions={studentYearOptions}
         studentSectionOptions={studentSectionOptions}
         hasMajorsForCourse={hasMajorsForCourse}
-        onStudentCourseChange={(courseId) => {
-          setStudentCourseId(courseId);
-          setStudentMajorId("");
-        }}
-        onStudentMajorChange={setStudentMajorId}
-        onStudentYearChange={setStudentYearLevel}
+        onStudentCourseChange={handleStudentCourseChange}
+        onStudentMajorChange={handleStudentMajorChange}
+        onStudentYearChange={handleStudentYearChange}
         onStudentSectionChange={setStudentSection}
         onFacultyChange={setSelectedFacultyId}
         onClearFilters={clearFilters}
@@ -414,7 +452,7 @@ export default function ScheduleClient({
             allSchedules={allSchedules}
             onCreateSection={openCreateSection}
             onCreateSubject={openCreateSubject}
-            onCreateAssignment={openCreateAssignment}
+            onCreateAssignment={() => openCreateAssignment()}
             onCreateEnrollment={openCreateEnrollment}
           />
         </div>
@@ -426,6 +464,12 @@ export default function ScheduleClient({
         viewLabel={viewLabel}
         isAdmin={isAdmin}
         lockedNotice={lockedNotice}
+        onSelectSlot={(schedule, conflicts) =>
+          openDialog({ kind: "slotDetail", schedule, conflicts })
+        }
+        onCreateAtSlot={(dayOfWeek, startTime, endTime) =>
+          openCreateAssignment({ dayOfWeek, startTime, endTime })
+        }
         onDelete={handleDeleteAssignment}
       />
 
@@ -435,6 +479,7 @@ export default function ScheduleClient({
         subjects={subjects}
         classSections={classSections}
         allSchedules={allSchedules}
+        enrollments={enrollments}
         subjectRows={scheduleSummary.subjectRows}
         totalCredits={scheduleSummary.totalCredits}
         lectureHours={scheduleSummary.lectureHours}
@@ -454,7 +499,7 @@ export default function ScheduleClient({
         onDeleteSection={handleDeleteSection}
       />
 
-      <footer className="flex flex-col items-center justify-between gap-2 border-t-2 border-foreground pt-3 font-teletype text-[10px] text-muted-foreground uppercase sm:flex-row print:border-black print:text-black">
+      <footer className="flex flex-col items-center justify-between gap-2 border-t-2 border-foreground pt-3 font-teletype text-2xs text-muted-foreground uppercase sm:flex-row print:border-black print:text-black">
         <span>Official Class Timetable • College of Industrial Technology</span>
         <span>
           {viewLabel} • Term AY {academicYear}
@@ -466,6 +511,8 @@ export default function ScheduleClient({
         onOpen={openDialog}
         onClose={closeDialog}
         onSuccess={handleRefresh}
+        onDeleteAssignment={handleDeleteAssignment}
+        isAdmin={isAdmin}
         academicYear={academicYear}
         courses={courses}
         majors={majors}

@@ -5,12 +5,28 @@ import type {
   Subject,
 } from "../types";
 
+export interface AssignmentPrefill {
+  classSectionId?: string;
+  dayOfWeek?: string;
+  startTime?: string;
+  endTime?: string;
+}
+
 export type ScheduleDialogEntry =
   | { kind: "subject"; subject: Subject | null }
   | { kind: "section"; section: ClassSection | null }
-  | { kind: "assignment"; assignment: ClassSchedule | null }
+  | {
+      kind: "assignment";
+      assignment: ClassSchedule | null;
+      prefill?: AssignmentPrefill;
+    }
   | { kind: "enrollment"; enrollment: StudentSubjectEnrollment | null }
-  | { kind: "roster" };
+  | { kind: "roster" }
+  | {
+      kind: "slotDetail";
+      schedule: ClassSchedule;
+      conflicts: ClassSchedule[];
+    };
 
 export type ScheduleDialogState = ScheduleDialogEntry | null;
 

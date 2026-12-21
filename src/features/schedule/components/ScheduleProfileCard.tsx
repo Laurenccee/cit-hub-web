@@ -9,6 +9,7 @@ import { formatSection } from "../utils/schedule-view";
 interface ScheduleProfileCardProps {
   userInfo: ScheduleUserInfo;
   academicYear: string;
+  printedDate: string;
   viewLabel: string;
   defaultSection: ClassSection | null;
   totalCredits: number;
@@ -33,6 +34,7 @@ const ROLE_LABEL: Record<ScheduleUserInfo["role"], string> = {
 export default function ScheduleProfileCard({
   userInfo,
   academicYear,
+  printedDate,
   viewLabel,
   defaultSection,
   totalCredits,
@@ -60,14 +62,7 @@ export default function ScheduleProfileCard({
             Schedule Dossier: {userInfo.name} ({userInfo.identifier})
           </span>
           <span>{viewLabel}</span>
-          <span>
-            Printed:{" "}
-            {new Date().toLocaleDateString("en-US", {
-              month: "short",
-              day: "numeric",
-              year: "numeric",
-            })}
-          </span>
+          <span>Printed: {printedDate}</span>
         </div>
       </div>
 
@@ -75,10 +70,10 @@ export default function ScheduleProfileCard({
         <div className="flex flex-col gap-4 lg:flex-row lg:justify-between">
           <div className="flex-1 space-y-2 border-b border-foreground/30 pb-3 lg:border-r lg:border-b-0 lg:pr-4 lg:pb-0">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="bg-primary px-2 py-0.5 font-teletype text-[9px] font-bold tracking-wider text-primary-foreground uppercase print:bg-black print:text-white">
+              <span className="bg-primary px-2 py-0.5 font-teletype text-2xs font-bold tracking-wider text-primary-foreground uppercase print:bg-black print:text-white">
                 {ROLE_LABEL[userInfo.role]}
               </span>
-              <span className="font-teletype text-[9px] font-bold text-muted-foreground uppercase print:text-black">
+              <span className="font-teletype text-2xs font-bold text-muted-foreground uppercase print:text-black">
                 Term record · AY {academicYear}
               </span>
             </div>
@@ -87,22 +82,22 @@ export default function ScheduleProfileCard({
               <h2 className="font-grotesque text-xl font-bold tracking-tight text-foreground uppercase sm:text-2xl print:text-black">
                 {userInfo.name}
               </h2>
-              <span className="border-2 border-foreground bg-secondary px-2 py-0.5 font-teletype text-[9px] font-bold tracking-wider text-primary print:border-black print:text-black">
+              <span className="border-2 border-foreground bg-secondary px-2 py-0.5 font-teletype text-2xs font-bold tracking-wider text-primary print:border-black print:text-black">
                 {userInfo.identifier}
               </span>
             </div>
 
-            <p className="font-press-serif text-[9px] italic text-muted-foreground sm:text-xs print:text-black/80">
+            <p className="font-press-serif text-xs italic text-muted-foreground print:text-black/80">
               {userInfo.subtitle}
             </p>
 
             {userInfo.detail ? (
-              <p className="font-teletype text-[9px] text-muted-foreground uppercase print:text-black">
+              <p className="font-teletype text-2xs text-muted-foreground uppercase print:text-black">
                 {userInfo.detail}
               </p>
             ) : null}
 
-            <div className="grid grid-cols-2 gap-2 border-t border-dashed border-foreground/30 pt-1.5 sm:grid-cols-4 print:border-black/30">
+            <div className="grid grid-cols-2 gap-3 border-t border-dashed border-foreground/30 pt-2 sm:grid-cols-4 print:border-black/30">
               {userInfo.role === "student" ? (
                 <>
                   <Metric label="Class Cohort">
@@ -164,13 +159,13 @@ export default function ScheduleProfileCard({
             </div>
           </div>
 
-          <div className="flex w-full flex-col justify-between gap-2 font-teletype text-[9px] lg:w-80 print:hidden">
+          <div className="flex w-full flex-col justify-between gap-2 font-teletype text-2xs lg:w-80 print:hidden">
             <div>
-              <div className="mb-0.5 flex items-center justify-between font-teletype text-[9px] font-bold text-muted-foreground uppercase">
+              <div className="mb-0.5 flex items-center justify-between font-teletype text-2xs font-bold text-muted-foreground uppercase">
                 <span>Academic Term</span>
                 <span className="text-primary">Official Record</span>
               </div>
-              <div className="border-2 border-foreground bg-secondary/50 p-1.5 text-center font-teletype font-bold text-foreground press-shadow-sm">
+              <div className="border-2 border-foreground bg-secondary/50 p-1.5 text-center font-teletype text-xs font-bold text-foreground press-shadow-sm">
                 AY {academicYear}
               </div>
             </div>
@@ -202,10 +197,10 @@ function Metric({
 }) {
   return (
     <div>
-      <span className="block font-teletype text-[9px] text-muted-foreground uppercase print:text-black/70">
+      <span className="block font-teletype text-2xs text-muted-foreground uppercase print:text-black/70">
         {label}
       </span>
-      <strong className="block truncate font-teletype text-[9px] text-foreground uppercase print:text-black">
+      <strong className="block truncate font-teletype text-label text-foreground uppercase print:text-black">
         {children}
       </strong>
     </div>

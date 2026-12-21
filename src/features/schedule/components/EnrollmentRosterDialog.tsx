@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import type { StudentSubjectEnrollment } from "../types";
 import { deleteStudentEnrollmentAction } from "../action";
+import { formatSection } from "../utils/schedule-view";
 import {
   fieldLabel,
   ScheduleDialogBody,
@@ -37,9 +38,7 @@ function describe(enrollment: StudentSubjectEnrollment) {
     subjectName: enrollment.subjects?.name ?? "Subject",
     typeLabel: TYPE_LABEL[enrollment.enrollment_type] ?? enrollment.enrollment_type,
     sectionLabel: enrollment.class_sections
-      ? `${enrollment.class_sections.courses?.code ?? "CLASS"} ${
-          enrollment.class_sections.year_level
-        } ${enrollment.class_sections.section}`
+      ? formatSection(enrollment.class_sections)
       : "Home class",
     isDropped: enrollment.enrollment_type === "dropped",
   };

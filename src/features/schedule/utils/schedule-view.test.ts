@@ -5,8 +5,15 @@ import type {
   ScheduleUserInfo,
 } from "../types";
 import {
+  DEFAULT_TIME_SLOTS,
+  computeTimeSlots,
   deriveScheduleView,
+  formatCohortCode,
+  formatSection,
+  getCohortFilterOptions,
   getDefaultScheduleScope,
+  schedulesOverlapInMinutes,
+  segmentsForSchedule,
   summarizeSchedule,
 } from "./schedule-view";
 import { scheduleDialogReducer } from "./schedule-dialog-state";
@@ -237,5 +244,131 @@ describe("schedule dialog transitions", () => {
 
     expect(closedRoster).toBeNull();
     expect(enrollment).toEqual({ kind: "enrollment", enrollment: null });
+  });
+});
+
+describe("dynamic time slots, minute overlaps, and cross-recess spans", () => {
+  it("defaults to 08:00-17:00 (08:00 through 16:00 rows) without 7-8 or 5-6", () => {
+    const slots = computeTimeSlots([
+      schedule("mid", { start_time: "09:00", end_time: "10:00" }),
+    ]);
+
+    expect(slots[0]).toBe("08:00");
+    expect(slots[slots.length - 1]).toBe("16:00");
+    expect(slots).not.toContain("07:00");
+    expect(slots).not.toContain("17:00");
+  });
+
+  it("expands baseline slots for early morning and evening classes", () => {
+    const slots = computeTimeSlots([
+      schedule("early", { start_time: "06:00", end_time: "07:00" }),
+      schedule("late", { start_time: "18:00", end_time: "20:00" }),
+    ]);
+
+    expect(slots[0]).toBe("06:00");
+    expect(slots[slots.length - 1]).toBe("19:00");
+    expect(slots).toContain("12:00");
+  });
+
+  it("uses 30-minute rows when half-hour classes are present without duplicating recess", () => {
+    const slotA = schedule("a", { start_time: "08:00", end_time: "09:30" });
+    const slotB = schedule("b", { start_time: "09:30", end_time: "11:00" });
+    const slots = computeTimeSlots([slotA, slotB]);
+
+    expect(slots).toContain("08:30");
+    expect(slots).toContain("09:30");
+    expect(slots).toContain("12:00");
+    expect(slots).not.toContain("12:30");
+    expect(schedulesOverlapInMinutes(slotA, slotB)).toBe(false);
+
+    const [segA] = segmentsForSchedule(slotA, slots);
+    const [segB] = segmentsForSchedule(slotB, slots);
+    expect(segA.startIndex + segA.span).toBe(segB.startIndex);
+  });
+
+  it("detects true minute-level overlaps on the same day only", () => {
+    const base = schedule("base", { start_time: "08:00", end_time: "10:00" });
+    const overlapping = schedule("over", { start_time: "09:30", end_time: "11:00" });
+    const otherDay = schedule("other", {
+      day_of_week: "TUE",
+      start_time: "09:30",
+      end_time: "11:00",
+    });
+
+    expect(schedulesOverlapInMinutes(base, overlapping)).toBe(true);
+    expect(schedulesOverlapInMinutes(base, otherDay)).toBe(false);
+  });
+
+  it("splits schedules spanning across 12:00-13:00 recess into morning and afternoon segments", () => {
+    const spanning = schedule("span", { start_time: "11:00", end_time: "14:00" });
+    const segments = segmentsForSchedule(spanning, DEFAULT_TIME_SLOTS);
+
+    expect(segments).toHaveLength(2);
+    expect(segments[0]).toMatchObject({
+      startIndex: DEFAULT_TIME_SLOTS.indexOf("11:00"),
+      span: 1,
+      isContinuation: false,
+    });
+    expect(segments[1]).toMatchObject({
+      startIndex: DEFAULT_TIME_SLOTS.indexOf("13:00"),
+      span: 1,
+      isContinuation: true,
+    });
+  });
+
+  it("cascades cohort filter options and builds 1-click section options", () => {
+    const sections = [
+      section("s1", "m1", { course_id: "c1", year_level: "1st Year", section: "A" }),
+      section("s2", null, { course_id: "c2", year_level: "3rd Year", section: "B" }),
+    ];
+    const courses = [
+      { id: "c1", code: "BSIT", name: "Info Tech" },
+      { id: "c2", code: "BSME", name: "Mech Eng" },
+    ];
+    const majors = [{ id: "m1", code: "NET", name: "Networking" }];
+
+    const filtered = getCohortFilterOptions(sections, courses, majors, {
+      studentCourseId: "c2",
+      studentMajorId: "",
+      studentYearLevel: "3rd Year",
+    });
+
+    expect(filtered.hasMajorsForCourse).toBe(false);
+    expect(filtered.yearOptions).toEqual([{ value: "3rd Year", label: "3rd Year" }]);
+    expect(filtered.sectionOptions).toEqual([{ value: "B", label: "Sec B" }]);
+    expect(filtered.quickSectionOptions).toHaveLength(2);
+    expect(filtered.quickSectionOptions[0]?.label).toBe("NET-1A");
+    expect(filtered.quickSectionOptions[1]?.label).toBe("BSME-3B");
+  });
+
+  it("formats cohort codes compactly using major + year + section (e.g. MT-2A)", () => {
+    expect(
+      formatCohortCode({
+        courseCode: "BSIT",
+        majorCode: "MT",
+        yearLevel: "2nd Year",
+        section: "A",
+      }),
+    ).toBe("MT-2A");
+
+    expect(
+      formatSection(
+        section("s-mt", "m-mt", {
+          year_level: "2nd Year",
+          section: "A",
+          courses: { id: "c1", code: "BSIT", name: "Industrial Tech" },
+          majors: { id: "m-mt", code: "MT", name: "Mechanical Tech" },
+        }),
+      ),
+    ).toBe("MT-2A");
+
+    expect(
+      formatCohortCode({
+        courseCode: "BSIT",
+        majorCode: null,
+        yearLevel: "3rd Year",
+        section: "B",
+      }),
+    ).toBe("BSIT-3B");
   });
 });

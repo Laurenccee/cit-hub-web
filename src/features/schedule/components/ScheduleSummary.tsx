@@ -16,6 +16,7 @@ import {
 import type {
   ClassSchedule,
   ClassSection,
+  StudentSubjectEnrollment,
   Subject,
   ScheduleUserInfo,
 } from "../types";
@@ -29,6 +30,7 @@ interface ScheduleSummaryProps {
   subjects: Subject[];
   classSections: ClassSection[];
   allSchedules: ClassSchedule[];
+  enrollments?: StudentSubjectEnrollment[];
   subjectRows: ScheduleSubjectRow[];
   totalCredits: number;
   lectureHours: number;
@@ -48,6 +50,7 @@ export default function ScheduleSummary({
   subjects,
   classSections,
   allSchedules,
+  enrollments = [],
   subjectRows,
   totalCredits,
   lectureHours,
@@ -61,6 +64,7 @@ export default function ScheduleSummary({
   onDeleteSection,
 }: ScheduleSummaryProps) {
   const isAdmin = role === "admin";
+  const isStudent = role === "student";
 
   return (
     <section className="grid grid-cols-1 gap-6 md:grid-cols-2 print:grid-cols-1 print:gap-4">
@@ -103,20 +107,23 @@ export default function ScheduleSummary({
                   className="border-2 border-foreground/40 bg-secondary/15 p-2.5 font-teletype text-xs print:border-black"
                 >
                   <div className="flex items-center justify-between gap-2 font-bold">
-                    <span className="font-grotesque text-sm font-bold tracking-wide text-primary print:text-black">
+                    <span className="font-teletype text-2xs font-bold tracking-wider text-primary uppercase print:text-black">
                       {row.subject?.code ?? "SUBJ"}
                     </span>
                     <Badge
                       variant="secondary"
                       size="sm"
-                      className="font-teletype text-4xs font-bold uppercase"
+                      className="font-teletype text-2xs font-bold uppercase"
                     >
                       {formatUnits(row.subject?.units ?? 0)} units
                     </Badge>
                   </div>
 
-                  <div className="mt-0.5">
-                    <span className="font-press-serif text-xs font-bold text-foreground print:text-black">
+                  <div className="mt-0.5 min-w-0">
+                    <span
+                      className="block truncate font-grotesque text-xs font-bold leading-snug text-foreground print:text-black"
+                      title={row.subject?.name ?? "Untitled subject"}
+                    >
                       {row.subject?.name ?? "Untitled subject"}
                     </span>
                   </div>
@@ -129,7 +136,7 @@ export default function ScheduleSummary({
                         onClick={() => {
                           if (row.subject) onEditSubject(row.subject);
                         }}
-                        className="h-5 px-1.5 font-teletype text-4xs font-bold uppercase"
+                        className="h-5 px-1.5 font-teletype text-2xs font-bold uppercase"
                       >
                         Edit Subject
                       </Button>
@@ -314,6 +321,51 @@ export default function ScheduleSummary({
                   Academic Folio 18.
                 </p>
               </div>
+
+              {isStudent && enrollments.length > 0 ? (
+                <div className="space-y-2 border-t-2 border-foreground/30 pt-3">
+                  <div className="flex items-center justify-between">
+                    <span className="font-teletype text-2xs font-bold tracking-wider text-primary uppercase print:text-black">
+                      Your Enrollment Exceptions
+                    </span>
+                    <Badge variant="outline" size="sm">
+                      {enrollments.length}
+                    </Badge>
+                  </div>
+                  <ul className="space-y-1.5 font-teletype text-xs">
+                    {enrollments.map((item) => {
+                      const isDropped = item.enrollment_type === "dropped";
+                      const typeLabel =
+                        item.enrollment_type === "sit_in"
+                          ? "SIT-IN"
+                          : item.enrollment_type === "added"
+                            ? "ADDED"
+                            : "DROPPED";
+                      return (
+                        <li
+                          key={item.id}
+                          className="flex items-center justify-between gap-2 border border-foreground/30 bg-secondary/20 px-2.5 py-1.5"
+                        >
+                          <div className="min-w-0">
+                            <span className="font-bold text-foreground">
+                              {item.subjects?.code ?? "SUBJ"}
+                            </span>
+                            <span className="ml-1.5 truncate font-press-serif text-xs italic text-muted-foreground">
+                              {item.subjects?.name ?? "Subject"}
+                            </span>
+                          </div>
+                          <Badge
+                            variant={isDropped ? "destructive" : "default"}
+                            size="sm"
+                          >
+                            {typeLabel}
+                          </Badge>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ) : null}
             </div>
           )}
         </CardContent>

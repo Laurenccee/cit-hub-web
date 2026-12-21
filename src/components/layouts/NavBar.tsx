@@ -24,7 +24,7 @@ function HeaderRule({ className }: { className?: string }) {
 
 function HeaderShell({ children }: { children: React.ReactNode }) {
   return (
-    <header className="sticky top-0 z-50 w-full border-b-2 border-foreground bg-card/95 backdrop-blur">
+    <header className="sticky top-0 z-50 w-full border-b-2 border-foreground bg-card/95 backdrop-blur print:hidden">
       <PageContainer className="h-14 flex-row items-center justify-between gap-4">
         {children}
       </PageContainer>

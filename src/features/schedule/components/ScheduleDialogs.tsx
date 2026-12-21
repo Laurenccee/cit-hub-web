@@ -1,6 +1,7 @@
 "use client";
 
 import type {
+  ClassSchedule,
   ClassSectionOption,
   CourseOption,
   FacultyOption,
@@ -15,6 +16,7 @@ import type {
 } from "../utils/schedule-dialog-state";
 import ClassSectionDialog from "./ClassSectionDialog";
 import EnrollmentRosterDialog from "./EnrollmentRosterDialog";
+import SlotDetailDialog from "./SlotDetailDialog";
 import StudentEnrollmentDialog from "./StudentEnrollmentDialog";
 import SubjectAssignmentDialog from "./SubjectAssignmentDialog";
 import SubjectDialog from "./SubjectDialog";
@@ -24,6 +26,8 @@ interface ScheduleDialogsProps {
   onOpen: (dialog: ScheduleDialogEntry) => void;
   onClose: (kind: ScheduleDialogEntry["kind"]) => void;
   onSuccess: () => void;
+  onDeleteAssignment: (schedule: ClassSchedule) => void;
+  isAdmin: boolean;
   academicYear: string;
   courses: CourseOption[];
   majors: MajorOption[];
@@ -39,6 +43,8 @@ export default function ScheduleDialogs({
   onOpen,
   onClose,
   onSuccess,
+  onDeleteAssignment,
+  isAdmin,
   academicYear,
   courses,
   majors,
@@ -54,8 +60,12 @@ export default function ScheduleDialogs({
     activeDialog?.kind === "section" ? activeDialog.section : null;
   const assignment =
     activeDialog?.kind === "assignment" ? activeDialog.assignment : null;
+  const assignmentPrefill =
+    activeDialog?.kind === "assignment" ? activeDialog.prefill : undefined;
   const enrollment =
     activeDialog?.kind === "enrollment" ? activeDialog.enrollment : null;
+  const slotDetail =
+    activeDialog?.kind === "slotDetail" ? activeDialog : null;
 
   return (
     <>
@@ -84,8 +94,9 @@ export default function ScheduleDialogs({
       />
 
       <SubjectAssignmentDialog
-        key={`assignment-${activeDialog?.kind === "assignment" ? "open" : "closed"}-${assignment?.id ?? "new"}`}
+        key={`assignment-${activeDialog?.kind === "assignment" ? "open" : "closed"}-${assignment?.id ?? assignmentPrefill?.dayOfWeek ?? "new"}-${assignmentPrefill?.startTime ?? ""}-${assignmentPrefill?.classSectionId ?? ""}`}
         assignment={assignment}
+        prefill={assignmentPrefill}
         open={activeDialog?.kind === "assignment"}
         onOpenChange={(open) => {
           if (!open) onClose("assignment");
@@ -131,6 +142,18 @@ export default function ScheduleDialogs({
         onEdit={(updatedEnrollment) =>
           onOpen({ kind: "enrollment", enrollment: updatedEnrollment })
         }
+      />
+
+      <SlotDetailDialog
+        schedule={slotDetail?.schedule ?? null}
+        conflicts={slotDetail?.conflicts ?? []}
+        open={activeDialog?.kind === "slotDetail"}
+        onOpenChange={(open) => {
+          if (!open) onClose("slotDetail");
+        }}
+        isAdmin={isAdmin}
+        onEdit={(target) => onOpen({ kind: "assignment", assignment: target })}
+        onDelete={onDeleteAssignment}
       />
     </>
   );

@@ -104,6 +104,8 @@ export interface ClassSchedule {
   majors?: MajorRef | null;
   /** True when the row was attached to this student as an exception. */
   isRetake?: boolean;
+  /** The exception category when attached via student_subject_enrollments. */
+  exceptionType?: Exclude<EnrollmentType, "dropped">;
 }
 
 export type EnrollmentType = "sit_in" | "added" | "dropped";

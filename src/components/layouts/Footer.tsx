@@ -32,7 +32,7 @@ export default function Footer() {
   if (isSetup) return null;
 
   return (
-    <footer className="mt-16 border-t-8 border-foreground bg-card text-foreground font-teletype">
+    <footer className="mt-16 border-t-8 border-foreground bg-card text-foreground font-teletype print:hidden">
       <PageContainer className="pt-10 pb-8">
         {/* Top colophon grid */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-8">

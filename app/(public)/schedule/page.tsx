@@ -33,7 +33,6 @@ export const dynamic = "force-dynamic";
 const ACADEMIC_YEAR = "2026-27";
 
 const TIME_SLOTS: string[] = [
-  "07:00",
   "08:00",
   "09:00",
   "10:00",
@@ -43,7 +42,6 @@ const TIME_SLOTS: string[] = [
   "14:00",
   "15:00",
   "16:00",
-  "17:00",
 ];
 
 type Relation<T> = T | T[] | null;
@@ -317,6 +315,7 @@ export default async function SchedulePage() {
   return (
     <div className="flex flex-col">
       <DeskDispatchTicker
+        className="print:hidden"
         label="Registrar Dispatch"
         headline="Class Timetable, Subject Assignments & Irregular Student Register"
         transmission="Schedule-Reg/01"
@@ -328,6 +327,7 @@ export default async function SchedulePage() {
       />
 
       <Masthead
+        className="print:hidden"
         title="The Timetable Gazette"
         tagline="Official weekly lecture syllabus & laboratory practicum"
         topLeft="Vol. XXXVI • Curriculum Folio 18"
@@ -338,13 +338,13 @@ export default async function SchedulePage() {
         right={todayFormatted}
       />
 
-      <PageContainer className="gap-8 py-6">
+      <PageContainer className="gap-8 py-6 print:py-0">
         {schemaNotice ? (
           <section
             role="status"
-            className="border-2 border-destructive bg-destructive/10 p-4 press-shadow sm:p-5"
+            className="border-2 border-destructive bg-destructive/10 p-4 press-shadow sm:p-5 print:hidden"
           >
-            <span className="w-fit bg-destructive px-2 py-0.5 font-teletype text-[10px] font-bold tracking-wider text-white uppercase">
+            <span className="w-fit bg-destructive px-2 py-0.5 font-teletype text-2xs font-bold tracking-wider text-white uppercase">
               Registrar Notice
             </span>
             <h2 className="mt-2 font-grotesque text-lg font-bold tracking-tight text-foreground uppercase">
@@ -360,6 +360,7 @@ export default async function SchedulePage() {
           userInfo={userInfo}
           isAdmin={isAdmin}
           academicYear={ACADEMIC_YEAR}
+          printedDate={todayFormatted}
           timeSlots={TIME_SLOTS}
           subjects={subjects}
           courses={courses}

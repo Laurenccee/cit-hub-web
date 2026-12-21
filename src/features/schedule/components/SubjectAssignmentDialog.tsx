@@ -15,6 +15,7 @@ import type {
   FacultyOption,
   Subject,
 } from "../types";
+import type { AssignmentPrefill } from "../utils/schedule-dialog-state";
 import { DAYS_OF_WEEK, SUBJECT_TYPES, formatUnits } from "../types";
 import {
   createSubjectAssignmentAction,
@@ -59,6 +60,7 @@ interface Slot {
 
 interface SubjectAssignmentDialogProps {
   assignment?: ClassSchedule | null;
+  prefill?: AssignmentPrefill;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSuccess: () => void;
@@ -72,6 +74,7 @@ interface SubjectAssignmentDialogProps {
 
 export default function SubjectAssignmentDialog({
   assignment,
+  prefill,
   open,
   onOpenChange,
   onSuccess,
@@ -84,7 +87,10 @@ export default function SubjectAssignmentDialog({
 }: SubjectAssignmentDialogProps) {
   const [isPending, setIsPending] = useState(false);
   const [classSectionId, setClassSectionId] = useState(
-    assignment?.class_section_id ?? classSections[0]?.id ?? "",
+    assignment?.class_section_id ??
+      prefill?.classSectionId ??
+      classSections[0]?.id ??
+      "",
   );
   const [subjectId, setSubjectId] = useState(
     assignment?.subject_id ?? subjects[0]?.id ?? "",
@@ -101,7 +107,15 @@ export default function SubjectAssignmentDialog({
             room: assignment.room ?? "",
           },
         ]
-      : [{ dayOfWeek: "MON", startTime: "08:00", endTime: "09:00", subjectType: "lecture", room: "" }],
+      : [
+          {
+            dayOfWeek: prefill?.dayOfWeek ?? "MON",
+            startTime: prefill?.startTime ?? "08:00",
+            endTime: prefill?.endTime ?? "09:00",
+            subjectType: "lecture",
+            room: "",
+          },
+        ],
   );
   const isEdit = !!assignment;
 

@@ -580,15 +580,27 @@ export async function getStudentTimetable(
     if (enrollment.enrollment_type === "dropped") continue;
     if (!enrollment.is_active) continue;
 
-    const match = yearSchedules.find((row) => {
-      if (row.subject_id !== enrollment.subject_id) return false;
-      if (enrollment.class_section_id) {
-        return row.class_section_id === enrollment.class_section_id;
-      }
-      return true;
-    });
+    const matchingSectionId =
+      enrollment.class_section_id ??
+      yearSchedules.find((row) => row.subject_id === enrollment.subject_id)
+        ?.class_section_id ??
+      null;
 
-    if (match) extra.push({ ...match, isRetake: true });
+    if (!matchingSectionId) continue;
+
+    const matches = yearSchedules.filter(
+      (row) =>
+        row.subject_id === enrollment.subject_id &&
+        row.class_section_id === matchingSectionId,
+    );
+
+    for (const match of matches) {
+      extra.push({
+        ...match,
+        isRetake: true,
+        exceptionType: enrollment.enrollment_type,
+      });
+    }
   }
 
   const seen = new Set<string>();

@@ -16,6 +16,7 @@ import type {
   MajorOption,
 } from "../types";
 import { createClassSectionAction, updateClassSectionAction } from "../action";
+import { formatCohortCode } from "../utils/schedule-view";
 import {
   DialogDocket,
   Field,
@@ -65,9 +66,12 @@ export default function ClassSectionDialog({
   const major = majors.find((option) => option.id === majorId);
   const adviser = faculty.find((person) => person.id === adviserId);
   const normalisedSection = sectionName.trim().toUpperCase();
-  const cohortLabel = `${course?.code ?? "NO COURSE"}${
-    major ? ` ${major.code}` : ""
-  } — ${yearLevel} Sec ${normalisedSection || "?"}`;
+  const cohortLabel = formatCohortCode({
+    courseCode: course?.code,
+    majorCode: major?.code,
+    yearLevel,
+    section: normalisedSection || "?",
+  });
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
