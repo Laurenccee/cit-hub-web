@@ -1,6 +1,4 @@
 import { notFound } from "next/navigation";
-import Link from "next/link";
-import { ChevronLeft } from "lucide-react";
 import {
   GetDeskCheckins,
   GetEventBySlug,
@@ -15,8 +13,11 @@ import { RelatedEvents } from "@/features/events/components/RelatedEvents";
 import { LiveAttendanceGateway } from "@/features/events/components/LiveAttendanceGateway";
 import { EventsWireTicker } from "@/features/events/components/EventsWireTicker";
 import { getViewerRoleId } from "@/actions";
+import { unwrapQueryResult } from "@/types/action";
 import { ROLES } from "@/utils/constants/roles";
 import { Masthead } from "@/components/layouts/Masthead";
+import { PageContainer } from "@/components/layouts/PageLayout";
+import { BackLink } from "@/components/shared/BackLink";
 import { mastheadDateline } from "@/utils/formatters";
 
 interface EventDetailPageProps {
@@ -29,10 +30,8 @@ export default async function EventDetailPage({
   const { slug } = await params;
 
   const eventResult = await GetEventBySlug(slug);
-  if (!eventResult.success || !eventResult.data) {
-    notFound();
-  }
-
+  if (!eventResult.success) throw new Error(eventResult.error.message);
+  if (!eventResult.data) notFound();
   const event = eventResult.data;
 
   const [attendance, relatedResult, viewerRoleId, checkinsResult] =
@@ -44,8 +43,8 @@ export default async function EventDetailPage({
     ]);
 
   const isStudent = viewerRoleId === ROLES.STUDENT;
-  const relatedEvents = relatedResult.data;
-  const records = checkinsResult.success ? checkinsResult.data : [];
+  const relatedEvents = unwrapQueryResult(relatedResult);
+  const records = unwrapQueryResult(checkinsResult);
   const todayFormatted = mastheadDateline();
 
   return (
@@ -61,14 +60,8 @@ export default async function EventDetailPage({
         right={todayFormatted}
       />
 
-      <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-8">
-        <Link
-          href="/events"
-          className="inline-flex items-center gap-1.5 border-2 border-foreground bg-card px-2.5 py-1 font-teletype text-micro font-bold uppercase tracking-label-wider text-foreground transition-colors hover:bg-foreground hover:text-background"
-        >
-          <ChevronLeft className="h-3 w-3" />
-          Back to the events desk
-        </Link>
+      <PageContainer className="gap-6 py-6">
+        <BackLink href="/events">Back to the events desk</BackLink>
 
         <EventDetailHero event={event} />
 
@@ -93,7 +86,7 @@ export default async function EventDetailPage({
         </div>
 
         <EventAttendanceTable records={records} eventSlug={event.slug} />
-      </div>
+      </PageContainer>
     </div>
   );
 }

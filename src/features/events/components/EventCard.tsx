@@ -1,6 +1,5 @@
-"use client";
-
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import type { EventItem } from "../types";
 import EditEventButton from "./EditEventButton";
 import EventImage from "./EventImage";
@@ -52,7 +51,7 @@ export default function EventCard({ event, priority = false }: EventCardProps) {
     return (
       <article className="border-4 border-primary bg-accent flex flex-col justify-between shadow-[3px_3px_0px_var(--press-crimson,#7B132B)] h-full">
         <div>
-          <div className="bg-primary text-primary-foreground px-3 py-1.5 flex items-center justify-between font-[family-name:var(--font-teletype)] text-[10px] font-bold tracking-widest border-b-2 border-primary">
+          <div className="bg-primary text-primary-foreground px-3 py-1.5 flex items-center justify-between font-teletype text-2xs font-bold tracking-widest border-b-2 border-primary">
             <span>CONCLAVE NOTICE</span>
             <span>{monthDay} • {timeStr}</span>
           </div>
@@ -70,19 +69,19 @@ export default function EventCard({ event, priority = false }: EventCardProps) {
           </div>
 
           <div className="p-5">
-            <div className="font-[family-name:var(--font-teletype)] text-[10px] uppercase text-primary font-bold tracking-wider mb-1">
+            <div className="font-teletype text-2xs uppercase text-primary font-bold tracking-wider mb-1">
               KEYNOTE ADDRESS: {organizerLabel(event)}
             </div>
-            <h4 className="font-[family-name:var(--font-grotesque)] font-bold text-2xl uppercase tracking-tight text-foreground leading-tight mb-2 hover:text-primary transition-colors">
+            <h3 className="font-grotesque font-bold text-2xl uppercase tracking-tight text-foreground leading-tight mb-2 hover:text-primary transition-colors">
               {event.title}
-            </h4>
-            <div className="font-[family-name:var(--font-teletype)] text-[10px] text-muted-foreground uppercase mb-2">
+            </h3>
+            <div className="font-teletype text-2xs text-muted-foreground uppercase mb-2">
               LOCATION: {locationStr}
             </div>
-            <p className="font-[family-name:var(--font-press-serif)] text-sm leading-relaxed text-foreground line-clamp-3 mb-3">
+            <p className="font-press-serif text-sm leading-relaxed text-foreground line-clamp-3 mb-3">
               {blurb}
             </p>
-            <div className="border-t border-b border-primary py-2 text-xs font-[family-name:var(--font-teletype)] space-y-1 bg-background/70 px-2">
+            <div className="border-t border-b border-primary py-2 text-xs font-teletype space-y-1 bg-background/70 px-2">
               <div className="flex justify-between">
                 <span className="text-muted-foreground">HOST / LECTURER:</span>
                 <span className="font-bold text-foreground">{hostLabel}</span>
@@ -95,12 +94,9 @@ export default function EventCard({ event, priority = false }: EventCardProps) {
           </div>
         </div>
         <div className="p-5 pt-0 mt-auto flex items-center gap-2">
-          <Link
-            href={`/events/${event.slug}`}
-            className="block flex-1 text-center py-2 bg-primary hover:bg-primary/90 text-primary-foreground font-[family-name:var(--font-teletype)] text-xs uppercase font-bold tracking-widest transition-colors"
-          >
-            RESERVE SENATE PASS
-          </Link>
+          <Button asChild size="lg" className="flex-1">
+            <Link href={`/events/${event.slug}`}>Reserve Senate Pass</Link>
+          </Button>
           <EditEventButton event={event} variant="icon" />
         </div>
       </article>
@@ -111,11 +107,11 @@ export default function EventCard({ event, priority = false }: EventCardProps) {
     <article className="border-2 border-foreground bg-card flex flex-col justify-between press-shadow h-full">
       <div>
         {/* Date slug banner */}
-        <div className="bg-foreground text-background px-3 py-1.5 flex items-center justify-between font-[family-name:var(--font-teletype)] text-[11px] border-b-2 border-foreground">
-          <span className="font-bold tracking-widest text-primary bg-card px-1.5 py-0.5 text-[10px]">
+        <div className="bg-foreground text-background px-3 py-1.5 flex items-center justify-between font-teletype text-[11px] border-b-2 border-foreground">
+          <span className="font-bold tracking-widest text-primary bg-card px-1.5 py-0.5 text-2xs">
             {monthDay}
           </span>
-          <span className="tracking-widest text-background/80 text-[10px]">
+          <span className="tracking-widest text-background/80 text-2xs">
             {timeStr} • {locationStr}
           </span>
         </div>
@@ -134,19 +130,19 @@ export default function EventCard({ event, priority = false }: EventCardProps) {
 
         {/* Content body */}
         <div className="p-4">
-          <div className="font-[family-name:var(--font-teletype)] text-[10px] font-bold text-primary uppercase tracking-widest mb-1">
+          <div className="font-teletype text-2xs font-bold text-primary uppercase tracking-widest mb-1">
             ARTICLE: {categoryLabel}
           </div>
-          <h4 className="font-[family-name:var(--font-grotesque)] font-bold text-2xl uppercase tracking-tight text-foreground leading-tight mb-2 hover:text-primary transition-colors">
+          <h3 className="font-grotesque font-bold text-2xl uppercase tracking-tight text-foreground leading-tight mb-2 hover:text-primary transition-colors">
             {event.title}
-          </h4>
-          <div className="font-[family-name:var(--font-teletype)] text-[10px] text-muted-foreground uppercase mb-2">
+          </h3>
+          <div className="font-teletype text-2xs text-muted-foreground uppercase mb-2">
             REPORTER / HOST: {reporterLabel}
           </div>
-          <p className="font-[family-name:var(--font-press-serif)] text-sm leading-relaxed text-foreground line-clamp-3 mb-3">
+          <p className="font-press-serif text-sm leading-relaxed text-foreground line-clamp-3 mb-3">
             {blurb}
           </p>
-          <div className="border-t border-b border-foreground py-2 text-xs font-[family-name:var(--font-teletype)] space-y-1 bg-secondary/50 px-2 -mx-4">
+          <div className="border-t border-b border-foreground py-2 text-xs font-teletype space-y-1 bg-secondary/50 px-2 -mx-4">
             <div className="flex justify-between px-2">
               <span className="text-muted-foreground">LECTURER / VENUE:</span>
               <span className="font-bold text-foreground truncate max-w-[170px]">{hostLabel}</span>
@@ -160,12 +156,9 @@ export default function EventCard({ event, priority = false }: EventCardProps) {
       </div>
 
       <div className="p-4 pt-0 flex items-center gap-2">
-        <Link
-          href={`/events/${event.slug}`}
-          className="block flex-1 text-center py-2 bg-foreground hover:bg-primary text-background font-[family-name:var(--font-teletype)] text-xs uppercase font-bold tracking-widest transition-colors"
-        >
-          READ ARTICLE &amp; REGISTER
-        </Link>
+        <Button asChild size="lg" className="flex-1">
+          <Link href={`/events/${event.slug}`}>Read Article &amp; Register</Link>
+        </Button>
         <EditEventButton event={event} variant="icon" />
       </div>
     </article>

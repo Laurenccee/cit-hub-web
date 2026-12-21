@@ -2,6 +2,7 @@ import { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getPersonnelById } from '@/features/personnel/action/queries';
 import PersonnelProfile from '@/features/personnel/components/PersonnelProfile';
+import { unwrapQueryResult } from '@/types/action';
 
 interface PersonnelPageProps {
     params: Promise<{ id: string }>;
@@ -9,7 +10,7 @@ interface PersonnelPageProps {
 
 export async function generateMetadata({ params }: PersonnelPageProps): Promise<Metadata> {
     const { id } = await params;
-    const { data } = await getPersonnelById(id);
+    const data = unwrapQueryResult(await getPersonnelById(id));
 
     if (!data) {
         return { title: 'Personnel Not Found' };
@@ -23,11 +24,9 @@ export async function generateMetadata({ params }: PersonnelPageProps): Promise<
 
 export default async function PersonnelPage({ params }: PersonnelPageProps) {
     const { id } = await params;
-    const { success, data: personnel } = await getPersonnelById(id);
+    const personnel = unwrapQueryResult(await getPersonnelById(id));
 
-    if (!success || !personnel) {
-        notFound();
-    }
+    if (!personnel) notFound();
 
     return <PersonnelProfile personnel={personnel} />;
 }

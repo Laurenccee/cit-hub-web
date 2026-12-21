@@ -24,7 +24,7 @@ export default function AuthDesk({
 }: AuthDeskProps) {
   return (
     <div className="flex flex-1 flex-col">
-      <main className="mx-auto flex w-full max-w-7xl flex-1 items-center justify-center px-4 py-8 sm:px-8">
+      <div className="mx-auto flex w-full max-w-7xl flex-1 items-center justify-center px-4 py-8 sm:px-8">
         <div className="mx-auto w-full max-w-md border-2 border-foreground bg-card press-shadow">
           <header className="border-b-2 border-foreground px-5 py-4">
             <p className="font-teletype text-2xs font-bold uppercase tracking-widest text-primary">
@@ -44,7 +44,7 @@ export default function AuthDesk({
             <div className="border-t border-foreground/40 px-5 py-3">{footer}</div>
           ) : null}
         </div>
-      </main>
+      </div>
     </div>
   );
 }

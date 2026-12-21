@@ -250,22 +250,26 @@ export default function SubjectAssignmentDialog({
                 !isEdit ? (
                   <div className="flex flex-wrap gap-3">
                     {onOpenClassSectionDialog ? (
-                      <button
+                      <Button
                         type="button"
+                        variant="link"
+                        size="link"
                         onClick={onOpenClassSectionDialog}
-                        className="font-teletype text-2xs font-bold uppercase tracking-widest text-primary underline"
+                        className="h-auto"
                       >
                         + New Class
-                      </button>
+                      </Button>
                     ) : null}
                     {onOpenSubjectDialog ? (
-                      <button
+                      <Button
                         type="button"
+                        variant="link"
+                        size="link"
                         onClick={onOpenSubjectDialog}
-                        className="font-teletype text-2xs font-bold uppercase tracking-widest text-primary underline"
+                        className="h-auto"
                       >
                         + New Subject
-                      </button>
+                      </Button>
                     ) : null}
                   </div>
                 ) : null

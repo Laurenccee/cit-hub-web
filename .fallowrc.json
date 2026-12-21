@@ -4,6 +4,10 @@
   "duplicates": {
     "minOccurrences": 3
   },
+  "ignorePatterns": [
+    // Keep the generated shadcn primitive as part of the complete themed UI kit.
+    "src/components/ui/checkbox.tsx"
+  ],
   "ignoreExports": [
     // shadcn/ui kit: generated components intentionally expose their full API surface
     { "file": "src/components/ui/**", "exports": ["*"] }

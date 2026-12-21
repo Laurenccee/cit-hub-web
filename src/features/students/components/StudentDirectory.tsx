@@ -1,13 +1,16 @@
 "use client";
 
-import { SearchX, X } from "lucide-react";
+import { SearchX } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { PanelHeader } from "@/components/shared/PanelHeader";
 import { CardEmptyState } from "@/components/shared/CardEmptyState";
-import { StudentDirectoryProps } from "../types";
-import { useStudentDirectory } from "../hooks/useStudentDirectory";
+import { ListingHeader } from "@/components/shared/listing/ListingHeader";
+import { SearchForm } from "@/components/shared/listing/SearchForm";
+import { buildListingHref } from "@/utils/listing";
+import type { StudentDirectoryProps } from "../types";
 import DirectoryFilters from "./DirectoryFilters";
 import StudentTableRow from "./StudentTableRow";
 import DirectoryPagination from "./DirectoryPagination";
@@ -19,115 +22,101 @@ import RegisterStudentButton from "./RegisterStudentButton";
  * the filter tape, the registry table, and press folio pagination.
  */
 export default function StudentDirectory({
-  students,
+  directory,
   courses,
   majors,
 }: StudentDirectoryProps) {
-  const {
-    search,
-    setSearch,
-    yearFilter,
-    setYearFilter,
-    rfidFilter,
-    setRfidFilter,
-    major,
-    setMajor,
-    counts,
-    yearCounts,
-    rfidCounts,
-    filtered,
-    visible,
-    showingFrom,
-    showingTo,
-    pageCount,
-    safePage,
-    clearAll,
-    resetPage,
-    setPage,
-  } = useStudentDirectory({ students });
-
-  const linkedCount = students.filter((s) => s.rfidStatus === "linked").length;
-  const isEmptyRegistry = students.length === 0;
+  const router = useRouter();
+  const { search, year, rfid, major } = directory.filters;
+  const isEmptyRegistry = directory.counts.ALL === 0;
   const isFiltered =
     search.trim().length > 0 ||
-    yearFilter !== "all" ||
-    rfidFilter !== "all" ||
+    year !== "all" ||
+    rfid !== "all" ||
     major !== "ALL";
+  const showingFrom =
+    directory.total === 0
+      ? 0
+      : (directory.page - 1) * directory.pageSize + 1;
+  const showingTo = Math.min(
+    directory.page * directory.pageSize,
+    directory.total,
+  );
+
+  const navigate = (changes: Record<string, string | number | undefined>) => {
+    router.push(
+      buildListingHref("/student", {
+        q: search || undefined,
+        year: year === "all" ? undefined : year,
+        rfid: rfid === "all" ? undefined : rfid,
+        major: major === "ALL" ? undefined : major,
+        page: 1,
+        ...changes,
+      }),
+    );
+  };
+
+  const setPage = (page: number) => navigate({ page });
+  const clearAll = () => router.push("/student");
 
   return (
     <section className="space-y-6">
-      {/* SECTION HEADLINE + QUERY DESK */}
-      <div className="border-b-4 border-foreground pb-3">
-        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-          <div>
-            <span className="mb-0.5 block font-teletype text-xs font-bold uppercase tracking-widest text-primary">
-              Registry of Enrolled Students &amp; Pioneer Corps
-            </span>
-            <h2 className="font-grotesque text-3xl font-bold uppercase leading-none tracking-tight text-foreground sm:text-4xl md:text-5xl">
-              Student Registry &amp; Enrollment Directory
-            </h2>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-[220px] flex-1 md:flex-none">
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  resetPage();
-                }}
-                placeholder="SEARCH STUDENT OR PROGRAM..."
-                aria-label="Search the student registry"
-                className="w-full border-2 border-foreground bg-card px-3 py-1.5 font-teletype text-xs uppercase tracking-wider text-foreground placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none"
-              />
-              {search && (
-                <button
-                  type="button"
-                  aria-label="Clear search"
-                  onClick={() => {
-                    setSearch("");
-                    resetPage();
-                  }}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 border border-foreground/40 bg-background p-0.5 text-muted-foreground transition-colors hover:border-foreground hover:text-foreground"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              )}
-            </div>
-
-            <ExportDirectoryCsvButton students={students} />
+      <ListingHeader
+        eyebrow="Registry of Enrolled Students &amp; Pioneer Corps"
+        title="Student Registry &amp; Enrollment Directory"
+        actions={
+          <>
+            <SearchForm
+              action="/student"
+              search={search}
+              placeholder="SEARCH STUDENT OR PROGRAM..."
+              ariaLabel="Search the student registry"
+              hiddenFields={{
+                year: year === "all" ? undefined : year,
+                rfid: rfid === "all" ? undefined : rfid,
+                major: major === "ALL" ? undefined : major,
+              }}
+              onClear={() => navigate({ q: undefined })}
+              className="min-w-[220px] flex-1 md:flex-none"
+            />
+            <ExportDirectoryCsvButton disabled={isEmptyRegistry} />
             <RegisterStudentButton />
-          </div>
-        </div>
-
+          </>
+        }
+      >
         <DirectoryFilters
           majors={majors}
           major={major}
-          onMajorChange={setMajor}
-          counts={counts}
-          yearFilter={yearFilter}
-          onYearFilterChange={setYearFilter}
-          yearCounts={yearCounts}
-          rfidFilter={rfidFilter}
-          onRfidFilterChange={setRfidFilter}
-          rfidCounts={rfidCounts}
-          onResetPage={resetPage}
+          onMajorChange={(value) =>
+            navigate({ major: value === "ALL" ? undefined : value })
+          }
+          counts={directory.counts}
+          yearFilter={year}
+          onYearFilterChange={(value) =>
+            navigate({ year: value === "all" ? undefined : value })
+          }
+          yearCounts={directory.yearCounts}
+          rfidFilter={rfid}
+          onRfidFilterChange={(value) =>
+            navigate({ rfid: value === "all" ? undefined : value })
+          }
+          rfidCounts={directory.rfidCounts}
+          onResetPage={() => undefined}
         />
-      </div>
+      </ListingHeader>
 
       {/* REGISTRY TABLE */}
       <Card className="gap-0 py-0 press-shadow shrink-0">
         <PanelHeader
           title="Student Directory"
-          subtitle={`${filtered.length.toLocaleString()} on register • ${linkedCount.toLocaleString()} credentials linked`}
+          subtitle={`${directory.total.toLocaleString()} on register • ${(directory.rfidCounts.linked ?? 0).toLocaleString()} credentials linked`}
           actions={
             <Badge
               variant="outline"
               size="sm"
               className="border-background/50 bg-transparent text-background"
             >
-              Sheet {safePage} of {pageCount}
+              Sheet {directory.page} of {directory.pageCount}
             </Badge>
           }
         />
@@ -144,7 +133,7 @@ export default function StudentDirectory({
                 </tr>
               </thead>
               <tbody className="divide-y divide-dashed divide-border">
-                {visible.map((s) => (
+                {directory.students.map((s) => (
                   <StudentTableRow
                     key={s.id}
                     student={s}
@@ -156,43 +145,43 @@ export default function StudentDirectory({
             </table>
           </div>
 
-          {visible.length === 0 && (
-            <div className="flex flex-col items-center gap-3">
-              <CardEmptyState
-                icon={<SearchX className="h-6 w-6" />}
-                title={
-                  isEmptyRegistry
-                    ? "No students on record"
-                    : "No students match that query"
-                }
-                description={
-                  isEmptyRegistry
-                    ? "The registrar is empty. Register a student to open the enrollment roster."
-                    : "Try another name, student ID, program, or clear the desk filters."
-                }
-              />
-              {isFiltered && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={clearAll}
-                >
-                  Clear filters
-                </Button>
-              )}
-            </div>
+          {directory.students.length === 0 && (
+            <CardEmptyState
+              icon={<SearchX className="h-6 w-6" />}
+              title={
+                isEmptyRegistry
+                  ? "No students on record"
+                  : "No students match that query"
+              }
+              description={
+                isEmptyRegistry
+                  ? "The registrar is empty. Register a student to open the enrollment roster."
+                  : "Try another name, student ID, program, or clear the desk filters."
+              }
+              action={
+                isFiltered ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={clearAll}
+                  >
+                    Clear filters
+                  </Button>
+                ) : undefined
+              }
+            />
           )}
         </CardContent>
 
-        {visible.length > 0 && (
+        {directory.students.length > 0 && (
           <div className="border-t-2 border-foreground">
             <DirectoryPagination
               showingFrom={showingFrom}
               showingTo={showingTo}
-              total={filtered.length}
-              page={safePage}
-              pageCount={pageCount}
+              total={directory.total}
+              page={directory.page}
+              pageCount={directory.pageCount}
               onPageChange={setPage}
             />
           </div>

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { ClipboardList } from "lucide-react";
 
 import { Dialog } from "@/components/ui/dialog";
+import { useConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -64,13 +65,20 @@ export default function EnrollmentRosterDialog({
   onEdit,
 }: EnrollmentRosterDialogProps) {
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const { confirm, dialog: confirmDialog } = useConfirmDialog();
 
   const handleDelete = async (
     enrollmentId: string,
     studentName: string,
     subjectCode: string,
   ) => {
-    if (!confirm(`Remove the ${subjectCode} exception for ${studentName}?`)) {
+    if (
+      !(await confirm({
+        title: "Remove enrollment",
+        description: `Remove the ${subjectCode} exception for ${studentName}?`,
+        confirmLabel: "Remove",
+      }))
+    ) {
       return;
     }
 
@@ -91,6 +99,7 @@ export default function EnrollmentRosterDialog({
   };
 
   return (
+    <>
     <Dialog open={open} onOpenChange={onOpenChange}>
       <ScheduleDialogContent className="sm:max-w-210">
         <ScheduleDialogHeader
@@ -317,5 +326,7 @@ export default function EnrollmentRosterDialog({
         </ScheduleDialogFooter>
       </ScheduleDialogContent>
     </Dialog>
+    {confirmDialog}
+    </>
   );
 }

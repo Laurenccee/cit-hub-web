@@ -26,6 +26,9 @@ import { planSeatCorrections } from "../utils/seat-placement";
 import { getErrorMessage } from "@/utils/errors";
 import { academicYearAliases } from "@/utils/formatters";
 import { registerUserWithRole, unregisterUser } from "@/actions/auth/register";
+import type { ActionResult } from "@/types/action";
+import { getStudentDirectoryExport } from "./queries";
+import { studentDirectoryToCsv } from "../utils/directory-export";
 
 /**
  * Students are managed by Admins and Pioneers (role_id 0 and 3) — a narrower
@@ -33,7 +36,18 @@ import { registerUserWithRole, unregisterUser } from "@/actions/auth/register";
  */
 const getAuthorizedStudentManager = () => getAuthorizedUser([ROLES.ADMIN, ROLES.PIONEER]);
 
-export async function registerStudentAction(values: RegisterStudentData) {
+export async function exportStudentDirectoryCsvAction(): Promise<string> {
+  const authorized = await getAuthorizedStudentManager();
+  if (!authorized) throw new Error("Unauthorized.");
+
+  const result = await getStudentDirectoryExport();
+  if (!result.success) throw new Error(result.error.message);
+  return studentDirectoryToCsv(result.data);
+}
+
+export async function registerStudentAction(
+  values: RegisterStudentData,
+): Promise<ActionResult> {
   const authorized = await getAuthorizedStudentManager();
   if (!authorized) return { success: false, message: "Unauthorized." };
 
@@ -460,7 +474,7 @@ export async function updateStudentAction(values: StudentSubmitPayload) {
 export async function linkStudentRfidAction(
   studentId: string,
   rfidUid: string,
-) {
+): Promise<ActionResult> {
   const authorized = await getAuthorizedStudentManager();
   if (!authorized) return { success: false, message: "Unauthorized." };
 
@@ -495,7 +509,7 @@ export async function linkStudentRfidAction(
   }
 }
 
-export async function deleteStudentAction(id: string) {
+export async function deleteStudentAction(id: string): Promise<ActionResult> {
   const authorized = await getAuthorizedStudentManager();
   if (!authorized) return { success: false, message: "Unauthorized." };
 

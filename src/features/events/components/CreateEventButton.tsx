@@ -22,15 +22,9 @@ export default function CreateEventButton({
   return (
     <CreateEventDialog categories={categories}>
       {children ?? (
-        <Button
-          className={
-            className ??
-            "bg-primary hover:bg-primary/90 text-primary-foreground font-[family-name:var(--font-teletype)] text-xs uppercase font-bold px-3 py-1.5 flex items-center gap-1 transition-colors"
-          }
-          size="lg"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          <span>FILE NOTICE</span>
+        <Button className={className} size="lg">
+          <Plus />
+          <span>File Notice</span>
         </Button>
       )}
     </CreateEventDialog>

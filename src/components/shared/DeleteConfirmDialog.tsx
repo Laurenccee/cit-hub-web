@@ -10,7 +10,8 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
-import { Loader2, Trash2 } from 'lucide-react';
+import { Spinner } from '@/components/ui/spinner';
+import { Trash2 } from 'lucide-react';
 import { ReactNode } from 'react';
 
 interface DeleteConfirmDialogProps {
@@ -54,7 +55,7 @@ export function DeleteConfirmDialog({
                         Cancel
                     </Button>
                     <Button variant="destructive" onClick={onConfirm} disabled={isPending}>
-                        {isPending ? <Loader2 size={16} className="animate-spin" /> : confirmLabel}
+                        {isPending ? <Spinner /> : confirmLabel}
                     </Button>
                 </DialogFooter>
             </DialogContent>

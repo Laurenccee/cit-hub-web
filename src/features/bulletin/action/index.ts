@@ -9,6 +9,8 @@ import { deleteStorageFileAction } from '@/actions/image';
 import { ROUTES } from '@/utils/constants/routes';
 import { getErrorMessage } from '@/utils/errors';
 import type { ContentType } from '../types';
+import { GetContentTypes } from './queries';
+import type { ActionResult, QueryResult } from '@/types/action';
 
 /** Maps the camelCase form fields onto their snake_case `news` columns. */
 function toNewsPayload(data: NewsFormData) {
@@ -47,14 +49,19 @@ export async function updateNewsAction(values: NewsFormData, targetId: string) {
     });
 }
 
-export async function deleteNewsAction(id: string) {
+export async function deleteNewsAction(id: string): Promise<ActionResult> {
     const authorized = await getAuthorizedUser();
     if (!authorized) return { success: false as const, message: 'Unauthorized.' };
 
     const supabase = await createClient();
 
     try {
-        const { data: newsRow } = await supabase.from('news').select('image_url').eq('id', id).single();
+        const { data: newsRow, error: newsError } = await supabase
+            .from('news')
+            .select('image_url')
+            .eq('id', id)
+            .maybeSingle();
+        if (newsError) throw newsError;
         if (newsRow?.image_url) {
             const storageResult = await deleteStorageFileAction(newsRow.image_url, 'news-images');
 
@@ -73,8 +80,6 @@ export async function deleteNewsAction(id: string) {
     }
 }
 
-export async function getContentTypesAction() {
-    const supabase = await createClient();
-    const { data } = await supabase.from('content_types').select('*').order('label');
-    return (data ?? []) as ContentType[];
+export async function getContentTypesAction(): Promise<QueryResult<ContentType[]>> {
+    return GetContentTypes();
 }

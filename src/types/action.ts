@@ -24,10 +24,23 @@ export type ActionResult<TExtra = Record<never, never>> =
     | ({ success: true; message?: string } & Partial<TExtra>)
     | ActionFailure;
 
-/** Result of a read/query action that returns a `data` payload. */
-export interface QueryResult<T> {
-    success: boolean;
-    data: T;
+/** Supabase error details retained by a failed read/query action. */
+export interface QueryError {
+    message: string;
+    code?: string;
+    details?: string;
+    hint?: string;
+}
+
+/** Result of a read/query action; failed reads never carry fallback data. */
+export type QueryResult<T> =
+    | { success: true; data: T }
+    | { success: false; error: QueryError };
+
+/** Returns successful query data or raises the failure for the route boundary. */
+export function unwrapQueryResult<T>(result: QueryResult<T>): T {
+    if (!result.success) throw new Error(result.error.message);
+    return result.data;
 }
 
 /** Result of an image/storage upload action. */

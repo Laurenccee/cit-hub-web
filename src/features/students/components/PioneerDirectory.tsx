@@ -1,13 +1,21 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Search, X } from "lucide-react";
+import { Search } from "lucide-react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { UserGroup03Icon } from "@hugeicons/core-free-icons";
 import { Button } from "@/components/ui/button";
 import { CardEmptyState } from "@/components/shared/CardEmptyState";
-import { FilterTapeChip } from "@/components/shared/listing/FilterTape";
-import { FolioPagination } from "@/components/shared/listing/FolioPagination";
+import {
+  FilterTape,
+  FilterTapeChip,
+} from "@/components/shared/listing/FilterTape";
+import {
+  FolioFooter,
+  FolioPagination,
+} from "@/components/shared/listing/FolioPagination";
+import { ListingHeader } from "@/components/shared/listing/ListingHeader";
+import { SearchField } from "@/components/shared/listing/SearchField";
 import type { PioneerRecord } from "../types";
 import PioneerCard from "./PioneerCard";
 
@@ -88,49 +96,28 @@ export default function PioneerDirectory({
 
   return (
     <section className="space-y-6">
-      {/* SECTION HEADLINE + QUERY DESK */}
-      <div className="border-b-4 border-foreground pb-3">
-        <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
-          <div>
-            <span className="mb-0.5 block font-teletype text-xs font-bold uppercase tracking-widest text-primary">
-              Pioneer Corps • AY {academicYear}
-            </span>
-            <h2 className="font-grotesque text-3xl font-bold uppercase leading-none tracking-tight text-foreground sm:text-4xl md:text-5xl">
-              Student Pioneers &amp; Officers
-            </h2>
-          </div>
-
-          <div className="relative min-w-[220px]">
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-              placeholder="SEARCH PIONEER OR COURSE..."
-              aria-label="Search the Pioneer Corps register"
-              className="w-full border-2 border-foreground bg-card px-3 py-1.5 font-teletype text-xs uppercase tracking-wider text-foreground placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none"
-            />
-            {search && (
-              <button
-                type="button"
-                aria-label="Clear search"
-                onClick={() => {
-                  setSearch("");
-                  setPage(1);
-                }}
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 border border-foreground/40 bg-background p-0.5 text-muted-foreground transition-colors hover:border-foreground hover:text-foreground"
-              >
-                <X className="h-3 w-3" />
-              </button>
-            )}
-          </div>
-        </div>
-
+      <ListingHeader
+        eyebrow={<>Pioneer Corps • AY {academicYear}</>}
+        title="Student Pioneers &amp; Officers"
+        actions={
+          <SearchField
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            onClear={() => {
+              setSearch("");
+              setPage(1);
+            }}
+            placeholder="SEARCH PIONEER OR COURSE..."
+            aria-label="Search the Pioneer Corps register"
+          />
+        }
+      >
         {/* YEAR-LEVEL FILTER TAPE */}
         {staffedYears.length > 0 && (
-          <div className="mt-3 flex flex-wrap items-stretch border-2 border-foreground bg-card font-teletype text-xs uppercase">
+          <FilterTape>
             <FilterTapeChip
               label="All years"
               count={yearCounts[ALL_YEARS] ?? 0}
@@ -152,7 +139,7 @@ export default function PioneerDirectory({
                 }}
               />
             ))}
-          </div>
+          </FilterTape>
         )}
 
         {/* CORPS TICKER */}
@@ -170,7 +157,7 @@ export default function PioneerDirectory({
             </span>
           </div>
         )}
-      </div>
+      </ListingHeader>
 
       {/* DISPATCH GRID */}
       {visible.length > 0 ? (
@@ -186,35 +173,35 @@ export default function PioneerDirectory({
           description="No student holds Pioneer standing yet. Administrators can promote a student from the student registry."
         />
       ) : (
-        <div className="flex flex-col items-center gap-3">
-          <CardEmptyState
-            icon={<Search className="h-6 w-6" />}
-            title="No pioneers match that query"
-            description="Try another name, student ID, course, or clear the desk filters."
-          />
-          <Button type="button" variant="outline" size="sm" onClick={clearAll}>
-            Clear filters
-          </Button>
-        </div>
+        <CardEmptyState
+          icon={<Search className="h-6 w-6" />}
+          title="No pioneers match that query"
+          description="Try another name, student ID, course, or clear the desk filters."
+          action={
+            <Button type="button" variant="outline" size="sm" onClick={clearAll}>
+              Clear filters
+            </Button>
+          }
+        />
       )}
 
       {/* PRESS FOLIO PAGINATION */}
       {visible.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-t-4 border-foreground py-3 font-teletype text-xs uppercase">
-          <div className="flex items-center gap-2">
-            <span className="text-muted-foreground">Section folio:</span>
-            <span className="font-bold text-foreground">
+        <FolioFooter
+          status={
+            <>
               Section P • Sheet {safePage} of {pageCount} ({showingFrom}–
               {showingTo} of {filtered.length})
-            </span>
-          </div>
+            </>
+          }
+        >
           <FolioPagination
             page={safePage}
             pageCount={pageCount}
             onPageChange={setPage}
             ariaLabel="Pioneer ledger sheets"
           />
-        </div>
+        </FolioFooter>
       )}
     </section>
   );

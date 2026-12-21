@@ -1,7 +1,5 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ChevronLeft } from 'lucide-react';
 import {
   GetMoreDispatches,
   GetNewsBySlug,
@@ -13,7 +11,10 @@ import { NewsArticleBody } from '@/features/bulletin/components/NewsArticleBody'
 import { MoreDispatches } from '@/features/bulletin/components/MoreDispatches';
 import { NewsDeskChannels } from '@/features/bulletin/components/NewsDeskChannels';
 import { Masthead } from '@/components/layouts/Masthead';
+import { PageContainer } from '@/components/layouts/PageLayout';
+import { BackLink } from '@/components/shared/BackLink';
 import { mastheadDateline } from '@/utils/formatters';
+import { unwrapQueryResult } from '@/types/action';
 
 interface ArticlePageProps {
   params: Promise<{
@@ -25,7 +26,7 @@ export async function generateMetadata({
   params,
 }: ArticlePageProps): Promise<Metadata> {
   const { slug: slugParts } = await params;
-  const { data } = await GetNewsBySlug(slugParts.join('/'));
+  const data = unwrapQueryResult(await GetNewsBySlug(slugParts.join('/')));
 
   if (!data) {
     return { title: 'Dispatch Not Found | CIT Chronicle' };
@@ -43,19 +44,19 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
   const { slug: slugParts } = await params;
   const slug = slugParts.join('/');
 
-  const { success, data: article } = await GetNewsBySlug(slug);
-  if (!success || !article) notFound();
+  const article = unwrapQueryResult(await GetNewsBySlug(slug));
+  if (!article) notFound();
 
   const [{ news }, moreResult] = await Promise.all([
     getBulletinPageData({ newsLimit: 8 }),
     GetMoreDispatches({
       excludeId: article.id,
-      contentTypeId: article.content_type_id,
+      contentTypeId: article.content_type_id ?? undefined,
       limit: 4,
     }),
   ]);
 
-  const moreDispatches = moreResult.success ? moreResult.data : [];
+  const moreDispatches = unwrapQueryResult(moreResult);
   const todayFormatted = mastheadDateline();
 
   return (
@@ -73,14 +74,8 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
         right={todayFormatted}
       />
 
-      <main className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-8">
-        <Link
-          href="/bulletin"
-          className="inline-flex items-center gap-1.5 border-2 border-foreground bg-card px-2.5 py-1 font-teletype text-micro font-bold uppercase tracking-label-wider text-foreground transition-colors hover:bg-foreground hover:text-background"
-        >
-          <ChevronLeft className="h-3 w-3" />
-          Back to the bulletin desk
-        </Link>
+      <PageContainer className="gap-6 py-6">
+        <BackLink href="/bulletin">Back to the bulletin desk</BackLink>
 
         <NewsArticleHero article={article} />
 
@@ -96,7 +91,7 @@ export default async function ArticlePage({ params }: ArticlePageProps) {
             <NewsDeskChannels />
           </div>
         </div>
-      </main>
+      </PageContainer>
     </div>
   );
 }

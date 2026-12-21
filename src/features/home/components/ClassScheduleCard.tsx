@@ -1,9 +1,12 @@
 import { Clock, BookOpenCheck } from 'lucide-react';
+import Link from 'next/link';
 import { ScheduleItemProps } from '../types';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { PanelHeader } from '@/components/shared/PanelHeader';
 import { CardEmptyState } from '@/components/shared/CardEmptyState';
+import { ROUTES } from '@/utils/constants/routes';
 
 function statusVariant(status: ScheduleItemProps['status']) {
     if (status === 'Cancelled') return 'destructive' as const;
@@ -42,10 +45,10 @@ export default function ClassScheduleCard({ schedule = [] }: { schedule: Schedul
                                     <h4 className="truncate font-grotesque text-sm font-bold uppercase tracking-tight text-foreground">
                                         {scheduleItem.class}
                                     </h4>
-                                    <p className="font-teletype text-[10px] uppercase tracking-wider text-muted-foreground">
+                                    <p className="font-teletype text-2xs uppercase tracking-wider text-muted-foreground">
                                         {scheduleItem.room} • {scheduleItem.type}
                                     </p>
-                                    <p className="mt-0.5 font-teletype text-[10px] text-muted-foreground">
+                                    <p className="mt-0.5 font-teletype text-2xs text-muted-foreground">
                                         {scheduleItem.startTime} – {scheduleItem.endTime}
                                     </p>
                                 </div>
@@ -66,13 +69,9 @@ export default function ClassScheduleCard({ schedule = [] }: { schedule: Schedul
             </div>
 
             <div className="border-t-2 border-foreground p-3">
-                <button
-                    type="button"
-                    disabled={!hasSchedule}
-                    className="block w-full border-2 border-foreground py-1.5 text-center font-teletype text-[10px] font-bold uppercase tracking-widest transition-colors hover:bg-foreground hover:text-background disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                    View Full Schedule
-                </button>
+                <Button asChild variant="outline" size="sm" className="w-full">
+                    <Link href={ROUTES.SCHEDULE}>View Full Schedule</Link>
+                </Button>
             </div>
         </Card>
     );

@@ -1,31 +1,31 @@
 import type { ReactNode } from 'react';
-import type { ActionResult } from '@/types/action';
+import type { ActionResult, QueryError } from '@/types/action';
 
 export interface EventCategory {
   id: string;
   label: string;
-  color?: string;
+  color: string | null;
 }
 
 export interface EventItem {
   id: string;
   title: string;
-  description?: string;
+  description: string;
   content?: string;
-  image_url?: string;
-  image_alt?: string;
+  image_url: string | null;
+  image_alt: string | null;
   slug: string;
-  category_id?: string;
+  category_id: string | null;
   is_published: boolean;
   is_featured: boolean;
   start_date: string;
-  end_date?: string;
-  location?: string;
+  end_date: string | null;
+  location: string;
   created_at: string;
-  updated_at: string;
+  updated_at: string | null;
   category?: {
     label: string;
-    color?: string;
+    color?: string | null;
   } | null;
   organizer?: string;
   host?: string;
@@ -39,15 +39,9 @@ export interface EventItem {
 export interface EventAttendanceRecord {
   id: string;
   event_id: string;
-  check_in?: string | null;
-  check_out?: string | null;
-  /** UUID foreign key to students.id */
-  student_id?: string | null;
+  check_in: string | null;
+  check_out: string | null;
   created_at: string;
-}
-
-export interface DeskCheckin extends EventAttendanceRecord {
-  student?: DeskStudent | null;
 }
 
 export interface EventAttendance {
@@ -69,8 +63,13 @@ export interface DeskCheckinRecord {
   event_id: string;
   check_in: string | null;
   check_out: string | null;
+  /** UUID foreign key to students.id */
   student_id: string | null;
   created_at: string;
+}
+
+export interface DeskCheckin extends DeskCheckinRecord {
+  student?: DeskStudent | null;
 }
 
 export interface DeskCheckinResult {
@@ -155,11 +154,9 @@ export interface DeskTapContext {
   clientTimestamp?: string;
 }
 
-export interface RosterSnapshot {
-  success: boolean;
-  students: RosterSnapshotEntry[];
-  syncedAt: string;
-}
+export type RosterSnapshot =
+  | { success: true; students: RosterSnapshotEntry[]; syncedAt: string }
+  | { success: false; error: QueryError; syncedAt: string };
 
 /** Connectivity + queue state surfaced to the terminals. */
 export interface DeskSyncStatus {
@@ -180,4 +177,4 @@ export interface DeskSyncStatus {
 export interface CreateEventDialogProps {
   children: ReactNode;
   categories: EventCategory[];
-}
+}

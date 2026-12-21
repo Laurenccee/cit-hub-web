@@ -1,8 +1,8 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
 
 interface RecordActionBarProps {
     /** Id of the form the Save button submits. */
@@ -38,7 +38,7 @@ export function RecordActionBar({
                     {cancelLabel}
                 </Button>
                 <Button type="submit" form={formId} disabled={isPending}>
-                    {isPending ? <Loader2 size={16} className="animate-spin" /> : saveLabel}
+                    {isPending ? <Spinner /> : saveLabel}
                 </Button>
             </div>
         </>

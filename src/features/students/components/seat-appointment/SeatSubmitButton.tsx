@@ -1,7 +1,7 @@
 "use client";
 
-import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import type { SeatDesk } from "../../constants/seats";
 import { seatDeskCopy } from "./desk-copy";
 
@@ -31,7 +31,7 @@ export default function SeatSubmitButton({
       disabled={disabled}
       onClick={onClick}
     >
-      {isPending ? <Loader2 size={16} className="animate-spin" /> : text}
+      {isPending ? <Spinner /> : text}
     </Button>
   );
 }

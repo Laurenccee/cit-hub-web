@@ -89,4 +89,3 @@ Database changes are **not** rolled back by Vercel. Keep Supabase migrations bac
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL` | public | Needed at build time |
 | `SITE_URL` | server | Optional override of `NEXT_PUBLIC_SITE_URL` for password-reset links |
 | `SUPABASE_SERVICE_ROLE_KEY` | **server only** | Used only in `src/lib/supabase/admin.ts`; never prefix with `NEXT_PUBLIC_` |
-# cit-hub-web

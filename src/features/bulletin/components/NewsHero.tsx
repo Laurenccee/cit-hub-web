@@ -1,5 +1,3 @@
-'use client';
-
 import Image from 'next/image';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
@@ -32,12 +30,12 @@ export function NewsHero({ news, variant = 'page' }: NewsHeroProps) {
             {/* Top lead banner */}
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-foreground text-background px-4 py-2 font-teletype text-xs uppercase tracking-widest font-bold">
                 <span className="flex items-center gap-2">
-                    <span className="bg-primary px-1.5 py-0.5 text-primary-foreground text-[10px]">
+                    <span className="bg-primary px-1.5 py-0.5 text-primary-foreground text-2xs">
                         TOP LEAD
                     </span>
                     <span>FEATURED ARTICLE · {categoryLabel.toUpperCase()}</span>
                 </span>
-                <span className="text-background/70 text-[10px] hidden sm:inline">
+                <span className="text-background/70 text-2xs hidden sm:inline">
                     WIRE RELAY: PRIORITY 1-A
                 </span>
             </div>
@@ -62,11 +60,11 @@ export function NewsHero({ news, variant = 'page' }: NewsHeroProps) {
 
                 {/* Byline */}
                 <div className="flex flex-wrap items-baseline gap-3 border-b-2 border-foreground pb-3 font-teletype text-xs text-muted-foreground">
-                    <span className="bg-primary px-2 py-0.5 text-[10px] font-bold uppercase text-primary-foreground">
+                    <span className="bg-primary px-2 py-0.5 text-2xs font-bold uppercase text-primary-foreground">
                         {categoryLabel.toUpperCase()}
                     </span>
-                    <span className="text-[11px]">SPECIAL DESPATCH FROM CAMPUS BUREAU</span>
-                    <span className="ml-auto text-[11px] font-bold text-foreground">
+                    <span className="text-label">SPECIAL DESPATCH FROM CAMPUS BUREAU</span>
+                    <span className="ml-auto text-label font-bold text-foreground">
                         {formatDayDate(news.created_at).toUpperCase()}
                     </span>
                 </div>
@@ -86,11 +84,11 @@ export function NewsHero({ news, variant = 'page' }: NewsHeroProps) {
                                     />
                                     <div className="absolute inset-0 press-halftone mix-blend-multiply opacity-40 pointer-events-none" />
                                 </div>
-                                <div className="flex flex-wrap items-center justify-between gap-1 border-t-2 border-foreground bg-secondary p-2 font-teletype text-[11px]">
+                                <div className="flex flex-wrap items-center justify-between gap-1 border-t-2 border-foreground bg-secondary p-2 font-teletype text-label">
                                     <span className="font-press-serif text-xs italic text-foreground">
                                         FIGURE 1 — Official Article press photography for record archival.
                                     </span>
-                                    <span className="text-[10px] font-bold uppercase text-primary">
+                                    <span className="text-2xs font-bold uppercase text-primary">
                                         WIRE PHOTO #{news.id.slice(0, 6).toUpperCase()}
                                     </span>
                                 </div>
@@ -115,7 +113,7 @@ export function NewsHero({ news, variant = 'page' }: NewsHeroProps) {
                                 </Link>
                                 <EditNewsButton news={news} variant="press" />
                             </div>
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                            <span className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">
                                 SLUG: #{news.id.slice(0, 8).toUpperCase()}
                             </span>
                         </div>
@@ -136,11 +134,11 @@ export function NewsHero({ news, variant = 'page' }: NewsHeroProps) {
                                     />
                                     <div className="absolute inset-0 press-halftone mix-blend-multiply opacity-40 pointer-events-none" />
                                 </div>
-                                <div className="bg-secondary text-foreground font-teletype text-[11px] p-2 border-t-2 border-foreground flex flex-col sm:flex-row justify-between items-start sm:items-center gap-1">
+                                <div className="bg-secondary text-foreground font-teletype text-label p-2 border-t-2 border-foreground flex flex-col sm:flex-row justify-between items-start sm:items-center gap-1">
                                     <span className="font-press-serif italic text-xs">
                                         FIGURE 1 — Official article press photography for record archival.
                                     </span>
-                                    <span className="font-teletype font-bold text-primary text-[10px] uppercase">
+                                    <span className="font-teletype font-bold text-primary text-2xs uppercase">
                                         WIRE PHOTO #{news.id.slice(0, 6).toUpperCase()}
                                     </span>
                                 </div>
@@ -167,7 +165,7 @@ export function NewsHero({ news, variant = 'page' }: NewsHeroProps) {
                                     </Link>
                                     <EditNewsButton news={news} variant="press" />
                                 </div>
-                                <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                                <span className="text-label font-bold text-muted-foreground uppercase tracking-wider">
                                     SLUG: #{news.id.slice(0, 8).toUpperCase()}
                                 </span>
                             </div>
@@ -202,7 +200,7 @@ export function NewsHero({ news, variant = 'page' }: NewsHeroProps) {
                                 </Link>
                                 <EditNewsButton news={news} variant="press" />
                             </div>
-                            <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
+                            <span className="text-label font-bold text-muted-foreground uppercase tracking-wider">
                                 SLUG: #{news.id.slice(0, 8).toUpperCase()}
                             </span>
                         </div>

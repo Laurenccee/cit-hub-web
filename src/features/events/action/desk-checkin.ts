@@ -1,7 +1,7 @@
 'use server';
 
 import { createClient } from '@/lib/supabase/server';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { QueryError, QueryResult } from '@/types/action';
 import { GetDeskCheckins, GetEventAttendance } from './queries';
 import { resolveAttendeeAction } from './desk-lookup';
 import type {
@@ -13,6 +13,8 @@ import type {
   OpenVisitMessages,
 } from '../types';
 
+type TypedSupabaseClient = Awaited<ReturnType<typeof createClient>>;
+
 /**
  * Has this exact device tap already been committed? Offline replays retry
  * taps whose response was lost, so the answer decides between "success" and a
@@ -22,11 +24,11 @@ import type {
  * consulted — a key is never shared between a check-in and a check-out.
  */
 async function findAppliedTap(
-  supabase: SupabaseClient,
+  supabase: TypedSupabaseClient,
   clientId: string | null,
   direction: DeskDirection,
-): Promise<DeskCheckinRecord | null> {
-  if (!clientId) return null;
+): Promise<QueryResult<DeskCheckinRecord | null>> {
+  if (!clientId) return { success: true, data: null };
 
   const { data, error } = await supabase
     .from('event_attendance')
@@ -37,18 +39,21 @@ async function findAppliedTap(
 
   if (error) {
     console.error('Idempotency lookup error:', error.message);
-    return null;
+    return { success: false, error };
   }
 
-  return (data as DeskCheckinRecord | null) ?? null;
+  return { success: true, data: data ? toDeskCheckinRecord(data) : null };
 }
 
 /**
  * The student's currently open visit, if any. A tap can be blocked by an open
  * visit at this event or another one, so every check shares this lookup.
  */
-async function findOpenVisit(supabase: SupabaseClient, studentId: string) {
-  const { data } = await supabase
+async function findOpenVisit(
+  supabase: TypedSupabaseClient,
+  studentId: string,
+): Promise<QueryResult<{ event_id: string } | null>> {
+  const { data, error } = await supabase
     .from('event_attendance')
     .select('event_id')
     .eq('student_id', studentId)
@@ -57,23 +62,34 @@ async function findOpenVisit(supabase: SupabaseClient, studentId: string) {
     .limit(1)
     .maybeSingle();
 
-  return data;
+  if (error) {
+    console.error('Open visit lookup error:', error.message);
+    return { success: false, error };
+  }
+  if (data === null) return { success: true, data: null };
+  if (typeof data.event_id !== 'string') {
+    throw new Error('Invalid open visit data returned by Supabase.');
+  }
+  return { success: true, data: { event_id: data.event_id } };
 }
 
 /** The blocked "already checked in" result, wherever the open visit lives. */
 async function alreadyCheckedInResult(
-  supabase: SupabaseClient,
+  supabase: TypedSupabaseClient,
   student: DeskStudent,
   eventId: string,
 ): Promise<DeskCheckinResult> {
   const name = `${student.first_name} ${student.last_name}`;
+  const message = await describeOpenVisit(supabase, student, eventId, {
+    sameEvent: `${name} is already checked in.`,
+    otherEvent: (title) => `${name} is already checked in at "${title}".`,
+    none: `${name} is already checked in.`,
+  });
+  if (!message.success) return dbFailureResult('check-in', message.error);
+
   return {
     success: false,
-    message: await describeOpenVisit(supabase, student, eventId, {
-      sameEvent: `${name} is already checked in.`,
-      otherEvent: (title) => `${name} is already checked in at "${title}".`,
-      none: `${name} is already checked in.`,
-    }),
+    message: message.data,
     student,
     alreadyInside: true,
   };
@@ -84,23 +100,37 @@ async function alreadyCheckedInResult(
  * else, or never checked in.
  */
 async function describeOpenVisit(
-  supabase: SupabaseClient,
+  supabase: TypedSupabaseClient,
   student: DeskStudent,
   currentEventId: string,
   messages: OpenVisitMessages,
-): Promise<string> {
-  const openVisit = await findOpenVisit(supabase, student.id);
+): Promise<QueryResult<string>> {
+  const openVisitResult = await findOpenVisit(supabase, student.id);
+  if (!openVisitResult.success) return openVisitResult;
+  const openVisit = openVisitResult.data;
 
-  if (!openVisit) return messages.none;
-  if (openVisit.event_id === currentEventId) return messages.sameEvent;
+  if (!openVisit) return { success: true, data: messages.none };
+  if (openVisit.event_id === currentEventId) {
+    return { success: true, data: messages.sameEvent };
+  }
 
-  const { data: event } = await supabase
+  const { data: event, error } = await supabase
     .from('events')
     .select('title')
     .eq('id', openVisit.event_id)
     .maybeSingle();
 
-  return event?.title ? messages.otherEvent(event.title) : messages.sameEvent;
+  if (error) {
+    console.error('Open visit event lookup error:', error.message);
+    return { success: false, error };
+  }
+  if (event && typeof event.title !== 'string') {
+    throw new Error('Invalid event title data returned by Supabase.');
+  }
+  return {
+    success: true,
+    data: event?.title ? messages.otherEvent(event.title) : messages.sameEvent,
+  };
 }
 
 /**
@@ -109,7 +139,7 @@ async function describeOpenVisit(
  * card-tap action and the typed-identifier action so both commit identically.
  */
 async function commitDeskVisit(
-  supabase: SupabaseClient,
+  supabase: TypedSupabaseClient,
   eventId: string,
   student: DeskStudent,
   direction: DeskDirection,
@@ -130,13 +160,16 @@ async function commitDeskVisit(
   // written the row and then lost its response. Resolve that before the
   // open-visit pre-check so a retry reports success, not "already checked in".
   const applied = await findAppliedTap(supabase, clientId, direction);
-  if (applied) return tapRecordedResult(student, applied);
+  if (!applied.success) {
+    return dbFailureResult(direction === 'in' ? 'check-in' : 'check-out', applied.error);
+  }
+  if (applied.data) return tapRecordedResult(student, applied.data);
 
   return direction === 'in' ? commitCheckIn(tap) : commitCheckOut(tap);
 }
 
 interface DeskTap {
-  supabase: SupabaseClient;
+  supabase: TypedSupabaseClient;
   eventId: string;
   student: DeskStudent;
   clientId: string | null;
@@ -146,6 +179,56 @@ interface DeskTap {
 }
 
 type AttendanceRow = Omit<DeskCheckinRecord, 'created_at'>;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isNullableString(value: unknown): value is string | null {
+  return value === null || typeof value === 'string';
+}
+
+function toDeskCheckinRecord(value: unknown): DeskCheckinRecord {
+  if (
+    !isRecord(value) ||
+    typeof value.id !== 'string' ||
+    typeof value.event_id !== 'string' ||
+    !isNullableString(value.check_in) ||
+    !isNullableString(value.check_out) ||
+    !isNullableString(value.student_id) ||
+    typeof value.created_at !== 'string'
+  ) {
+    throw new Error('Invalid check-in record returned by Supabase.');
+  }
+  return {
+    id: value.id,
+    event_id: value.event_id,
+    check_in: value.check_in,
+    check_out: value.check_out,
+    student_id: value.student_id,
+    created_at: value.created_at,
+  };
+}
+
+function toAttendanceRow(value: unknown): AttendanceRow {
+  if (
+    !isRecord(value) ||
+    typeof value.id !== 'string' ||
+    typeof value.event_id !== 'string' ||
+    !isNullableString(value.check_in) ||
+    !isNullableString(value.check_out) ||
+    !isNullableString(value.student_id)
+  ) {
+    throw new Error('Invalid attendance write result returned by Supabase.');
+  }
+  return {
+    id: value.id,
+    event_id: value.event_id,
+    check_in: value.check_in,
+    check_out: value.check_out,
+    student_id: value.student_id,
+  };
+}
 
 const ATTENDANCE_COLUMNS = 'id, event_id, check_in, check_out, student_id';
 
@@ -168,8 +251,9 @@ async function commitCheckIn(tap: DeskTap): Promise<DeskCheckinResult> {
 
   // Read the student's open visit alongside the event and card lookup so
   // duplicates are caught before the insert without adding a round trip.
-  const openVisit = await findOpenVisit(supabase, student.id);
-  if (openVisit) return alreadyCheckedInResult(supabase, student, eventId);
+  const openVisitResult = await findOpenVisit(supabase, student.id);
+  if (!openVisitResult.success) return dbFailureResult('check-in', openVisitResult.error);
+  if (openVisitResult.data) return alreadyCheckedInResult(supabase, student, eventId);
 
   const { data: created, error: insertError } = await supabase
     .from('event_attendance')
@@ -188,7 +272,7 @@ async function commitCheckIn(tap: DeskTap): Promise<DeskCheckinResult> {
     success: true,
     message: `Welcome, ${student.first_name} ${student.last_name}. Checked in.`,
     student,
-    record: { ...(created as AttendanceRow), created_at: now },
+    record: { ...toAttendanceRow(created), created_at: now },
   };
 }
 
@@ -207,7 +291,8 @@ async function resolveCheckInInsertError(
   // exact tap already landed) and the one-open-visit key (they are
   // already inside).
   const replayed = await findAppliedTap(supabase, clientId, 'in');
-  if (replayed) return tapRecordedResult(student, replayed);
+  if (!replayed.success) return dbFailureResult('check-in', replayed.error);
+  if (replayed.data) return tapRecordedResult(student, replayed.data);
   return alreadyCheckedInResult(supabase, student, eventId);
 }
 
@@ -250,7 +335,7 @@ function findClosedVisit(attempts: CloseAttempt[], now: string) {
       continue;
     }
     if (attempt.data?.length) {
-      closedVisit = { ...(attempt.data[0] as AttendanceRow), created_at: now };
+      closedVisit = { ...toAttendanceRow(attempt.data[0]), created_at: now };
       break;
     }
   }
@@ -264,13 +349,16 @@ async function noActiveVisitResult(tap: DeskTap): Promise<DeskCheckinResult> {
 
   // No open row for this event. If they are checked in somewhere else, say
   // where instead of the bare "no active check-in".
+  const message = await describeOpenVisit(supabase, student, eventId, {
+    sameEvent: `${name} has no active check-in.`,
+    otherEvent: (title) => `${name} is checked in at "${title}". Log them out there first.`,
+    none: `${name} has no active check-in.`,
+  });
+  if (!message.success) return dbFailureResult('check-out', message.error);
+
   return {
     success: false,
-    message: await describeOpenVisit(supabase, student, eventId, {
-      sameEvent: `${name} has no active check-in.`,
-      otherEvent: (title) => `${name} is checked in at "${title}". Log them out there first.`,
-      none: `${name} has no active check-in.`,
-    }),
+    message: message.data,
     student,
     noActiveVisit: true,
   };
@@ -320,6 +408,7 @@ function interpretLookup(settled: LookupSettled, identifier: string): LookupOutc
     return { failure: { success: false, message: 'Card lookup is unavailable. Check the server configuration.' } };
   }
   if (!settled.result.success) {
+    console.error('Attendee lookup failed:', settled.result.error.message);
     return { failure: { success: false, message: 'Lookup failed. Try again.' } };
   }
   // Unknown cards and IDs are rejected at the gate, never recorded.
@@ -375,6 +464,14 @@ export async function logDeskCheckinAction(
     ),
   ]);
 
+  if (eventRes.error) {
+    console.error('Event check-in eligibility lookup error:', eventRes.error.message);
+    return {
+      success: false,
+      message: `Could not verify event eligibility: ${eventRes.error.message}`,
+    };
+  }
+
   if (!isEventAcceptingCheckins(eventRes)) {
     return { success: false, message: 'This event is not accepting check-ins.' };
   }
@@ -390,32 +487,48 @@ export async function logDeskCheckinAction(
  * route. Returns recent check-ins with student details and the attendance
  * summary for one event. Used by useScanTerminal and LiveActivityFeed.
  */
-export async function getRecentCheckinsAction(eventId: string): Promise<{
-  success: boolean;
-  checkins: import('../types').DeskCheckin[];
-  attendance: {
-    present: number;
-    departed: number;
-    total: number;
-  };
-}> {
-  const fallback = { success: false as const, checkins: [], attendance: { present: 0, departed: 0, total: 0 } };
-  if (!eventId) return fallback;
+export async function getRecentCheckinsAction(eventId: string): Promise<
+  | {
+      success: true;
+      checkins: import('../types').DeskCheckin[];
+      attendance: { present: number; departed: number; total: number };
+    }
+  | { success: false; error: QueryError }
+> {
+  if (!eventId) {
+    return { success: false, error: { message: 'Event ID is required.' } };
+  }
 
-  const [checkinsResult, attendance] = await Promise.all([
+  const [checkinsResult, attendanceResult] = await Promise.all([
     GetDeskCheckins(eventId, 20),
-    GetEventAttendance(eventId),
+    GetEventAttendance(eventId).then(
+      (attendance) => ({ success: true as const, data: attendance }),
+      (error: unknown) => ({
+        success: false as const,
+        error: {
+          message:
+            error instanceof Error
+              ? error.message
+              : 'Could not fetch event attendance.',
+        },
+      }),
+    ),
   ]);
 
-  if (!checkinsResult.success) return fallback;
+  if (!checkinsResult.success) {
+    return { success: false, error: checkinsResult.error };
+  }
+  if (!attendanceResult.success) {
+    return { success: false, error: attendanceResult.error };
+  }
 
   return {
     success: true,
     checkins: checkinsResult.data,
     attendance: {
-      present: attendance.present,
-      departed: attendance.departed,
-      total: attendance.total,
+      present: attendanceResult.data.present,
+      departed: attendanceResult.data.departed,
+      total: attendanceResult.data.total,
     },
   };
 }

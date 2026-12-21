@@ -5,17 +5,19 @@ import { createClient } from '@/lib/supabase/server';
 import { getAuthorizedAdmin } from '@/actions';
 import { runMutation } from '@/actions/mutation';
 import { deleteStorageFileAction } from '@/actions/image';
+import { GetEventCategories } from './queries';
 import { ROUTES } from '@/utils/constants/routes';
 import { getErrorMessage } from '@/utils/errors';
 import { EventSchema, type EventFormData } from '../schema/event';
-import type { CreateEventResult } from '../types';
+import type { CreateEventResult, EventCategory } from '../types';
+import type { ActionResult, QueryResult } from '@/types/action';
 
 /** Maps the camelCase form fields onto their snake_case `events` columns. */
 function toEventPayload(data: EventFormData, imageUrl: string | null | undefined) {
   return {
     title: data.title,
     slug: data.slug,
-    description: data.description || null,
+    description: data.description || '',
     location: data.location,
     start_date: data.startDate ? new Date(data.startDate).toISOString() : data.startDate,
     end_date: data.endDate ? new Date(data.endDate).toISOString() : null,
@@ -27,6 +29,11 @@ function toEventPayload(data: EventFormData, imageUrl: string | null | undefined
     is_archived: false,
   };
 }
+
+type EventUpdatePayload = Omit<ReturnType<typeof toEventPayload>, 'image_url'> & {
+  image_url?: string | null;
+  updated_by: string;
+};
 
 /**
  * Create a new event. Accepts a validated, typed EventFormData object —
@@ -76,7 +83,7 @@ export async function updateEventAction(
     failureMessage: 'Failed to update event',
     conflictMessage: 'An event with this slug already exists',
     execute: async (data, { supabase, userId }) => {
-      const payload: Record<string, unknown> = {
+      const payload: EventUpdatePayload = {
         ...toEventPayload(data, imageUrl),
         updated_by: userId,
       };
@@ -98,22 +105,25 @@ export async function updateEventAction(
 /**
  * Fetch categories for event dialogs.
  */
-export async function getEventCategoriesAction() {
-  const supabase = await createClient();
-  const { data } = await supabase.from('event_categories').select('*').order('label', { ascending: true });
-  return (data ?? []) as import('../types').EventCategory[];
+export async function getEventCategoriesAction(): Promise<QueryResult<EventCategory[]>> {
+  return GetEventCategories();
 }
 
 /**
  * Delete an event.
  */
-export async function deleteEventAction(eventId: string) {
+export async function deleteEventAction(eventId: string): Promise<ActionResult> {
   const authorized = await getAuthorizedAdmin();
   if (!authorized) return { success: false as const, message: 'Forbidden: Admin only' };
 
   const supabase = await createClient();
   try {
-    const { data: eventRow } = await supabase.from('events').select('image_url').eq('id', eventId).single();
+    const { data: eventRow, error: eventError } = await supabase
+      .from('events')
+      .select('image_url')
+      .eq('id', eventId)
+      .maybeSingle();
+    if (eventError) throw eventError;
     if (eventRow?.image_url) {
       await deleteStorageFileAction(eventRow.image_url, 'event-images');
     }

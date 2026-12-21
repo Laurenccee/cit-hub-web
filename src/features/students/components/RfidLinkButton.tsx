@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Nfc, Loader2 } from "lucide-react";
+import { Nfc } from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -13,6 +13,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { Input } from "@/components/ui/input";
 import { linkStudentRfidAction } from "../action";
 
@@ -97,7 +98,7 @@ export default function RfidLinkButton({
             disabled={isPending || !uid.trim()}
           >
             {isPending ? (
-              <Loader2 size={16} className="animate-spin" />
+              <Spinner />
             ) : (
               "Link Card"
             )}

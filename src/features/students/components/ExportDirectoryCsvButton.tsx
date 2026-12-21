@@ -2,43 +2,28 @@
 
 import { Button } from "@/components/ui/button";
 import { Download } from "lucide-react";
-import type { DirectoryStudent } from "../types";
-
-function toCsv(rows: DirectoryStudent[]) {
-  const escape = (value: string) => `"${value.replace(/"/g, '""')}"`;
-  const lines = [
-    "Name,Student ID,Year Level,Degree Program,Major,RFID Credential",
-    ...rows.map((row) =>
-      [
-        escape(`${row.firstName} ${row.lastName}`),
-        escape(row.studentId),
-        escape(row.yearLevel),
-        escape(row.course),
-        escape(row.major ?? ""),
-        escape(row.rfidStatus === "linked" ? row.rfidUid ?? "Linked" : "Not Linked"),
-      ].join(","),
-    ),
-  ];
-  return lines.join("\n");
-}
+import { toast } from "sonner";
+import { useState } from "react";
+import { exportStudentDirectoryCsvAction } from "../action";
+import { downloadCsv } from "@/utils/download";
 
 export default function ExportDirectoryCsvButton({
-  students,
+  disabled = false,
 }: {
-  students: DirectoryStudent[];
+  disabled?: boolean;
 }) {
-  const exportCsv = () => {
-    const blob = new Blob([toCsv(students)], {
-      type: "text/csv;charset=utf-8",
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "student-directory.csv";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+  const [exporting, setExporting] = useState(false);
+
+  const exportCsv = async () => {
+    setExporting(true);
+    try {
+      const csv = await exportStudentDirectoryCsvAction();
+      downloadCsv("student-directory.csv", csv);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Export failed.");
+    } finally {
+      setExporting(false);
+    }
   };
 
   return (
@@ -46,11 +31,11 @@ export default function ExportDirectoryCsvButton({
       type="button"
       variant="outline"
       className="gap-1.5"
-      disabled={students.length === 0}
+      disabled={disabled || exporting}
       onClick={exportCsv}
     >
       <Download className="h-3.5 w-3.5 text-muted-foreground" />
-      Export CSV
+      {exporting ? "Preparing CSV…" : "Export CSV"}
     </Button>
   );
 }

@@ -4,6 +4,7 @@ import { useForm, type SubmitHandler } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
 import { SignInSchema, type SignInFormData } from '../schema/auth';
 import { signInAction } from '../action';
 import { useRouter } from 'next/navigation';
@@ -11,7 +12,7 @@ import { useTransition } from 'react';
 import FormActions from './FormActions';
 import InputField from '@/components/shared/forms/InputField';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { User03Icon, LockPasswordIcon, Loading02Icon, ArrowRight } from '@hugeicons/core-free-icons';
+import { User03Icon, LockPasswordIcon, ArrowRight } from '@hugeicons/core-free-icons';
 
 export default function SignInForm() {
     const router = useRouter();
@@ -69,7 +70,7 @@ export default function SignInForm() {
             <Button size="xl" type="submit" className="w-full" disabled={isPending} form="signin-form">
                 {isPending ? 'Signing in...' : 'Sign In'}
                 {isPending ? (
-                    <HugeiconsIcon icon={Loading02Icon} className="animate-spin" />
+                    <Spinner />
                 ) : (
                     <HugeiconsIcon icon={ArrowRight} />
                 )}

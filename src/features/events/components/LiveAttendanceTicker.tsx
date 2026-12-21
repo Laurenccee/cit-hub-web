@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
+import { LiveDot } from "@/components/shared/LiveDot";
 import type { DeskCheckin, DeskDirection } from "../types";
 import { getRecentCheckinsAction } from "../action/desk-checkin";
 import { createDebouncer, subscribeToAttendance } from "../utils";
@@ -151,10 +152,7 @@ export function LiveAttendanceTicker({
     >
       {/* Fixed wire badge */}
       <div className="z-10 flex shrink-0 items-center gap-2 border-r-2 border-foreground bg-primary px-3 py-2 font-bold text-primary-foreground sm:px-4">
-        <span className="relative flex h-2 w-2">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary-foreground opacity-75" />
-          <span className="relative inline-flex h-2 w-2 rounded-full bg-primary-foreground" />
-        </span>
+        <LiveDot tone="inverse" />
         <span className="whitespace-nowrap text-2xs font-bold">LIVE ROSTER</span>
       </div>
 

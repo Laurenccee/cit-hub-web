@@ -4,7 +4,9 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
+import { cn } from "@/lib/utils";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { deleteEventAction } from "../action/create-event";
 import type { EventItem } from "../types";
@@ -66,17 +68,19 @@ export default function DeleteEventButton({
       isPending={isPending}
       onConfirm={handleDelete}
       trigger={
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="sm"
           title="Delete Event"
-          className={
-            className ??
-            "flex items-center gap-1.5 border-2 border-background/60 bg-transparent px-2.5 py-1 font-teletype text-micro font-bold uppercase tracking-label-wider text-background transition-colors hover:border-destructive hover:bg-destructive hover:text-destructive-foreground"
-          }
+          className={cn(
+            "h-auto border-background/60 px-2.5 py-1 text-background hover:border-destructive hover:bg-destructive hover:text-white",
+            className,
+          )}
         >
-          <Trash2 className="h-3.5 w-3.5" />
+          <Trash2 />
           <span className="hidden sm:inline">Delete</span>
-        </button>
+        </Button>
       }
     />
   );

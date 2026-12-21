@@ -5,19 +5,42 @@ import {
   getEventsPageData,
   GetDeskCheckins,
   GetEventAttendance,
-  GetEventCategories,
+  type EventListingTab,
 } from "@/features/events/action/queries";
 import { EventAttendance, DeskCheckin } from "@/features/events/types";
 import { Masthead } from "@/components/layouts/Masthead";
+import { PageContainer } from "@/components/layouts/PageLayout";
+import { CardEmptyState } from "@/components/shared/CardEmptyState";
 import { mastheadDateline } from "@/utils/formatters";
+import { unwrapQueryResult } from "@/types/action";
+import { parsePageNumber } from "@/utils/listing";
 
-export default async function EventsPage() {
-  const [{ featuredEvent, events }, { data: categories }] = await Promise.all([
-    getEventsPageData(),
-    GetEventCategories(),
-  ]);
+type EventsPageProps = {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
 
-  const heroEvent = featuredEvent ?? events[0];
+function firstParam(value: string | string[] | undefined) {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function eventsTab(value: string | undefined): EventListingTab {
+  return value === "upcoming" || value === "week" || value === "month"
+    ? value
+    : "all";
+}
+
+export default async function EventsPage({ searchParams }: EventsPageProps) {
+  const params = await searchParams;
+  const search = firstParam(params.q) ?? "";
+  const activeTab = eventsTab(firstParam(params.tab));
+  const { featuredEvent, listing, tickerEvents, categories } =
+    await getEventsPageData({
+      search,
+      tab: activeTab,
+      page: parsePageNumber(params.page),
+    });
+
+  const heroEvent = featuredEvent ?? tickerEvents[0] ?? listing.items[0];
 
   let heroAttendance: EventAttendance = {
     present: 0,
@@ -32,14 +55,14 @@ export default async function EventsPage() {
       GetDeskCheckins(heroEvent.id, 20),
     ]);
     heroAttendance = attendanceResult;
-    heroCheckins = checkinsResult.data;
+    heroCheckins = unwrapQueryResult(checkinsResult);
   }
 
   const todayFormatted = mastheadDateline();
 
   return (
     <div className="flex flex-col">
-      <EventsWireTicker events={events} todayFormatted={todayFormatted} />
+      <EventsWireTicker events={tickerEvents} todayFormatted={todayFormatted} />
       <Masthead
         title="The CIT Timeline"
         tagline="Forging Technology & Innovation Since 1928"
@@ -51,7 +74,7 @@ export default async function EventsPage() {
         right={todayFormatted}
       />
 
-      <main className="max-w-7xl mx-auto w-full px-4 sm:px-8 py-6 space-y-8">
+      <PageContainer className="gap-8 py-6">
         {heroEvent ? (
           <EventHero
             event={heroEvent}
@@ -59,21 +82,21 @@ export default async function EventsPage() {
             initialRecent={heroCheckins}
           />
         ) : (
-          <div className="border-4 border-foreground bg-card p-12 text-center press-shadow-heavy">
-            <div className="inline-block border border-foreground px-3 py-0.5 font-teletype text-2xs font-bold uppercase tracking-widest text-primary mb-3">
-              CAMPUS NOTICE
-            </div>
-            <h2 className="font-grotesque text-3xl font-bold uppercase text-foreground mb-2">
-              NO CAMPUS EVENTS PUBLISHED
-            </h2>
-            <p className="font-press-serif text-muted-foreground max-w-md mx-auto italic text-sm">
-              There are no published events currently scheduled. Check back soon
-              for upcoming seminars, workshops, and college activities.
-            </p>
-          </div>
+          <CardEmptyState
+            title="Campus notice"
+            description="There are no published events currently scheduled. Check back soon for upcoming seminars, workshops, and college activities."
+          />
         )}
-        <EventsListing events={events} categories={categories ?? []} />
-      </main>
+        <EventsListing
+          events={listing.items}
+          categories={categories}
+          total={listing.total}
+          page={listing.page}
+          pageCount={listing.pageCount}
+          search={search}
+          activeTab={activeTab}
+        />
+      </PageContainer>
     </div>
   );
 }

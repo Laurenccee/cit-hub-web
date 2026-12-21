@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
+import { LiveDot } from "@/components/shared/LiveDot";
 import type { DeskCheckin, EventAttendanceRecord } from "../types";
 import { getRecentCheckinsAction } from "../action/desk-checkin";
 import { createDebouncer, subscribeToAttendance } from "../utils";
@@ -34,7 +35,7 @@ function recordToScanRow(record: DeskCheckin | EventAttendanceRecord): ScanRow {
   const isCheckIn = Boolean(record.check_in) && !record.check_out;
   const timestamp =
     (isCheckIn ? record.check_in : record.check_out) ?? record.created_at;
-  const student = (record as DeskCheckin).student ?? null;
+  const student = "student" in record ? record.student ?? null : null;
 
   const title = student
     ? `${student.first_name} ${student.last_name}`
@@ -87,9 +88,8 @@ export default function LiveActivityFeed({
       inflight = true;
       try {
         const data = await getRecentCheckinsAction(eventId);
-        if (cancelled) return;
-        const records = (data.checkins ?? []) as DeskCheckin[];
-        setRows(records.slice(0, 1).map(recordToScanRow));
+        if (cancelled || !data.success) return;
+        setRows(data.checkins.slice(0, 1).map(recordToScanRow));
       } catch {
         // Keep the last known rows on network failure.
       } finally {
@@ -121,10 +121,7 @@ export default function LiveActivityFeed({
           Latest activity
         </p>
         <p className="flex shrink-0 items-center gap-1.5 font-teletype text-micro uppercase tracking-label-wide text-muted-foreground">
-          <span className="relative flex h-1.5 w-1.5">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-60" />
-            <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-primary" />
-          </span>
+          <LiveDot size="sm" />
           Auto-syncing
         </p>
       </div>

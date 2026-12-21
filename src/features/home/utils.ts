@@ -15,7 +15,7 @@ export function getUpcomingEvents(events: EventItem[], now: Date = new Date()): 
             imageUrl: event.image_url ?? '',
             imageAlt: event.image_alt ?? event.title,
             date: event.start_date,
-            startTime: formatRange(event.start_date, event.end_date),
+            startTime: formatRange(event.start_date, event.end_date ?? undefined),
             endTime: '',
             slug: event.slug,
         }));

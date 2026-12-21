@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LiveDot } from "@/components/shared/LiveDot";
 import { academicYearLabel } from "@/utils/formatters";
 import type { EventItem } from "../types";
 
@@ -60,10 +61,7 @@ export function EventsWireTicker({
     >
       {/* Fixed wire badge */}
       <div className="bg-primary text-primary-foreground px-3 sm:px-4 py-2 font-bold shrink-0 z-10 flex items-center gap-2 border-r-2 border-foreground">
-        <span className="relative flex h-2 w-2">
-          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary-foreground opacity-75" />
-          <span className="relative inline-flex rounded-full h-2 w-2 bg-primary-foreground" />
-        </span>
+        <LiveDot tone="inverse" />
         <span className="whitespace-nowrap font-bold text-2xs">CIT EVENTS</span>
       </div>
 

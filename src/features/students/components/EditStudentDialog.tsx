@@ -10,6 +10,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Edit01Icon } from "@hugeicons/core-free-icons";
 import type { Course, Major, Student } from "../types";
@@ -22,7 +23,7 @@ const EditStudentDialogBody = dynamic(() => import("./EditStudentDialogBody"), {
       <DialogDescription className="sr-only">
         Loading student form.
       </DialogDescription>
-      <div className="h-72 animate-pulse border-2 border-foreground bg-background" />
+      <Skeleton className="h-72 w-full" />
     </>
   ),
 });

@@ -33,11 +33,6 @@ export function subjectTypeShort(type?: SubjectType | null): string {
   return SUBJECT_TYPES.find((entry) => entry.value === type)?.short ?? "LEC";
 }
 
-/** Long label for a subject's delivery kind. */
-export function subjectTypeLabel(type?: SubjectType | null): string {
-  return SUBJECT_TYPES.find((entry) => entry.value === type)?.label ?? "Lecture";
-}
-
 export interface CourseRef {
   id: string;
   code: string;
@@ -135,12 +130,6 @@ export interface StudentSubjectEnrollment {
   class_sections?: ClassSection | null;
 }
 
-/** A single day's schedule view: all classes for one day of the week. */
-export interface DaySchedule {
-  day: string;
-  classes: ClassSchedule[];
-}
-
 /** A student's personal timetable: class load plus their exceptions. */
 export interface StudentTimetable {
   classSchedule: ClassSchedule[];
@@ -167,10 +156,6 @@ export const DAYS_OF_WEEK = [
   { value: "FRI", label: "Fri" },
   { value: "SAT", label: "Sat" },
 ] as const;
-
-export type DayOfWeek = (typeof DAYS_OF_WEEK)[number]["value"];
-
-export type ScheduleView = "student" | "faculty" | "class";
 
 /** Lookup option types for admin forms. */
 export interface CourseOption {
@@ -212,4 +197,14 @@ export interface ClassSectionOption {
   year_level: string;
   section: string;
   academic_year: string;
+}
+
+export interface ScheduleUserInfo {
+  id?: string;
+  name: string;
+  identifier: string;
+  role: "student" | "faculty" | "admin" | "guest";
+  subtitle: string;
+  detail?: string | null;
+  classSectionId?: string | null;
 }

@@ -4,6 +4,7 @@ import { useState } from "react";
 import dynamic from "next/dynamic";
 import { UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog,
   DialogContent,
@@ -16,9 +17,7 @@ import { useAuth } from "@/features/auth/hooks/useAuth";
 
 const RegisterStudentBody = dynamic(() => import("./RegisterStudentBody"), {
   ssr: false,
-  loading: () => (
-    <div className="h-24 animate-pulse border-2 border-foreground bg-background" />
-  ),
+  loading: () => <Skeleton className="h-24 w-full" />,
 });
 
 export default function RegisterStudentButton() {

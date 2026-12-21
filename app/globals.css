@@ -79,7 +79,11 @@
   --tracking-label-wide: 0.12em;
   --tracking-label-wider: 0.14em;
   --tracking-spaced: 0.2em;
+  /* Teletype micro-type scale: 4xs 8px · 3xs 9px · 2xs 10px · label 11px. */
+  --text-4xs: 0.5rem;
+  --text-3xs: 0.5625rem;
   --text-2xs: 0.625rem;
+  --text-label: 0.6875rem;
   --aspect-cinematic: 21 / 9;
 
   /* ── Press font families ─────────────────────────────────────────────── */

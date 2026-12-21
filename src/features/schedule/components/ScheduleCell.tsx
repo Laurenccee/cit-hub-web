@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import {
   subjectTypeShort,
   type ClassSchedule,
@@ -72,12 +73,12 @@ export default function ScheduleCell({
   return (
     <article
       className={cn(
-        "group relative flex h-full min-h-24 w-full flex-col justify-between p-2.5 transition-colors hover:bg-card/90",
+        "group flex h-full min-h-24 w-full flex-col justify-between p-2.5 transition-colors hover:bg-card/90",
+        borderless ? "absolute inset-0" : "relative",
         borderless ? "" : "border-r-2 border-foreground/20 border-l-4",
         leftRule,
         fill,
       )}
-      style={borderless ? { position: "absolute", inset: 0 } : undefined}
     >
       {/* ── TOP: Subject Code & Status Badge ───────────────────────── */}
       <div className="space-y-1">
@@ -93,7 +94,7 @@ export default function ScheduleCell({
               {subjectCode}
             </span>
             {cohortLabel && span > 1 ? (
-              <span className="hidden sm:inline-block truncate font-teletype text-[9px] font-medium text-muted-foreground uppercase">
+              <span className="hidden sm:inline-block truncate font-teletype text-3xs font-medium text-muted-foreground uppercase">
                 ({cohortLabel})
               </span>
             ) : null}
@@ -102,7 +103,7 @@ export default function ScheduleCell({
           <div className="flex items-center gap-1 shrink-0 font-teletype">
             {hasConflict ? (
               <span
-                className="border border-destructive bg-destructive px-1 py-0.5 text-[8px] font-bold text-destructive-foreground tracking-wider uppercase"
+                className="border border-destructive bg-destructive px-1 py-0.5 text-4xs font-bold text-destructive-foreground tracking-wider uppercase"
                 title={`${conflicts.length} overlapping slot(s)`}
               >
                 OVERLAP
@@ -123,17 +124,20 @@ export default function ScheduleCell({
             </span>
 
             {onDelete ? (
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon-xs"
                 onClick={(e) => {
                   e.stopPropagation();
                   onDelete(schedule);
                 }}
                 title="Remove this slot"
-                className="border border-destructive/40 bg-background px-1 py-0.5 text-[9px] font-bold text-destructive leading-none transition-colors hover:bg-destructive hover:text-white"
+                aria-label="Remove this slot"
+                className="text-destructive hover:bg-destructive hover:text-white"
               >
                 ×
-              </button>
+              </Button>
             ) : null}
           </div>
         </div>
@@ -151,7 +155,7 @@ export default function ScheduleCell({
           </h5>
 
           <p
-            className="mt-0.5 truncate font-sans text-[11px] text-muted-foreground group-hover:text-foreground transition-colors"
+            className="mt-0.5 truncate font-sans text-label text-muted-foreground group-hover:text-foreground transition-colors"
             title={teacher}
           >
             {teacher}
@@ -160,7 +164,7 @@ export default function ScheduleCell({
 
         {/* Overlap conflict list if any */}
         {hasConflict ? (
-          <div className="border-l-2 border-destructive bg-destructive/10 px-1.5 py-0.5 font-teletype text-[8px] text-destructive">
+          <div className="border-l-2 border-destructive bg-destructive/10 px-1.5 py-0.5 font-teletype text-4xs text-destructive">
             <span className="font-bold">⚠️ Overlap: </span>
             {conflicts.map((c) => c.subjects?.code ?? "Slot").join(", ")}
           </div>
@@ -168,7 +172,7 @@ export default function ScheduleCell({
       </div>
 
       {/* ── BOTTOM: Room & Time Footer ────────────────────────────── */}
-      <div className="mt-auto flex items-center justify-between gap-1 border-t border-foreground/15 pt-1.5 font-teletype text-[10px] leading-tight">
+      <div className="mt-auto flex items-center justify-between gap-1 border-t border-foreground/15 pt-1.5 font-teletype text-2xs leading-tight">
         <span
           className="truncate font-semibold uppercase tracking-tight text-foreground/80"
           title={room}

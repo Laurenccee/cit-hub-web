@@ -3,6 +3,15 @@
 import { normalizeUid } from '../utils';
 import type { RosterSnapshot, RosterSnapshotEntry } from '../types';
 
+interface RosterRow {
+  id: string;
+  first_name: string;
+  last_name: string;
+  student_id: string | null;
+  profile_picture_url: string | null;
+  rfid_uid: string | null;
+}
+
 /**
  * The full card → student map for the check-in desk, so the browser can
  * resolve a tap without a network round trip.
@@ -26,11 +35,12 @@ export async function getRosterSnapshotAction(): Promise<RosterSnapshot> {
 
   if (error) {
     console.error('Roster snapshot error:', error.message);
-    return { success: false, students: [], syncedAt };
+    return { success: false, error, syncedAt };
   }
 
+  const rows: RosterRow[] = data;
   const students: RosterSnapshotEntry[] = [];
-  for (const row of data ?? []) {
+  for (const row of rows) {
     const uid = normalizeUid(row.rfid_uid ?? '');
     if (!uid) continue;
     students.push({

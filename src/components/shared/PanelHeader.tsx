@@ -42,7 +42,7 @@ export function PanelHeader({ title, subtitle, tone = 'dark', actions, className
             <div className="min-w-0">
                 <h2 className="font-grotesque text-lg font-bold uppercase leading-none tracking-wide">{title}</h2>
                 {subtitle ? (
-                    <p className={cn('mt-1 font-teletype text-[9px] uppercase tracking-wider', subtitleTone)}>
+                    <p className={cn('mt-1 font-teletype text-3xs uppercase tracking-wider', subtitleTone)}>
                         {subtitle}
                     </p>
                 ) : null}

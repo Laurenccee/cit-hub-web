@@ -8,10 +8,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Card } from "@/components/ui/card";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import type {
-  Designation,
   EducationEntry,
   PersonnelCardProps,
-  Rank,
 } from "../types";
 
 function resolveName(

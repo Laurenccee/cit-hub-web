@@ -17,6 +17,7 @@ import { deleteStorageFileAction } from '@/actions/image';
 import { ROLES } from '@/utils/constants/roles';
 import { getErrorMessage } from '@/utils/errors';
 import { registerUserWithRole, unregisterUser } from '@/actions/auth/register';
+import type { ActionResult } from '@/types/action';
 import type { PersonnelSubmitPayload } from '../types';
 
 type PersonnelPayloadData = PersonnelFormData | PersonnelSubmitPayload;
@@ -30,7 +31,7 @@ function toPersonnelPayload(data: PersonnelPayloadData) {
         rank_id: data.rankId,
         designation_id: data.designationId ?? null,
         office: data.office,
-        contact_number: data.contactNumber,
+        contact_number: data.contactNumber ?? '',
         social_media: data.socialMedia,
         education: data.education,
         profile_picture_url: data.profilePictureUrl ?? null,
@@ -59,7 +60,7 @@ export async function updatePersonnelAction(values: PersonnelSubmitPayload) {
     });
 }
 
-export async function registerPersonnelAction(values: RegisterPersonnelData) {
+export async function registerPersonnelAction(values: RegisterPersonnelData): Promise<ActionResult> {
     const authorized = await getAuthorizedUser();
     if (!authorized) return { success: false, message: 'Unauthorized.' };
 
@@ -76,7 +77,7 @@ export async function registerPersonnelAction(values: RegisterPersonnelData) {
     });
 }
 
-export async function deletePersonnelAction(id: string) {
+export async function deletePersonnelAction(id: string): Promise<ActionResult> {
     const authorized = await getAuthorizedUser();
     if (!authorized) return { success: false, message: 'Unauthorized.' };
 

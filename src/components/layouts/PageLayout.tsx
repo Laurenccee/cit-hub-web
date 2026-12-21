@@ -39,7 +39,11 @@ interface PageContainerProps extends React.ComponentProps<'div'> {
     padded?: boolean;
 }
 
-/** Centers page content and applies the shared responsive gutter. */
+/**
+ * Centers page content and applies the shared responsive gutter, which matches
+ * the nav, masthead and footer so every edge lines up. Pass `gap-*`/`py-*` via
+ * `className` for the page's vertical rhythm.
+ */
 export function PageContainer({
     maxWidth = '7xl',
     padded = true,
@@ -51,7 +55,7 @@ export function PageContainer({
         <div
             className={cn(
                 'mx-auto flex w-full flex-col',
-                padded && 'px-4 sm:px-6 lg:px-8',
+                padded && 'px-4 sm:px-8',
                 MAX_WIDTH[maxWidth],
                 className,
             )}

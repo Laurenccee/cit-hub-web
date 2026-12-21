@@ -2,6 +2,13 @@
 
 import Link from "next/link";
 import { ChevronLeft, MapPin, ScanLine } from "lucide-react";
+import { LiveDot } from "@/components/shared/LiveDot";
+import { PanelHeader } from "@/components/shared/PanelHeader";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { RotateCcw } from "@hugeicons/core-free-icons";
@@ -153,10 +160,7 @@ export default function GateTerminal({
             <div className="flex items-center justify-between gap-2 border-b border-foreground pb-1 font-teletype text-[9px] uppercase tracking-widest text-muted-foreground">
               <span>Total on record</span>
               <span className="inline-flex items-center gap-1.5 font-bold text-primary">
-                <span className="relative flex h-1.5 w-1.5">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-60" />
-                  <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-primary" />
-                </span>
+                <LiveDot size="sm" />
                 Live
               </span>
             </div>
@@ -192,85 +196,71 @@ export default function GateTerminal({
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)]">
         {/* ── SCANNER COLUMN ────────────────────────────────────────────── */}
-        <section className="flex flex-col border-2 border-foreground bg-card press-shadow">
-          <div className="flex items-center justify-between gap-2 border-b-2 border-foreground bg-primary px-3 py-2 text-primary-foreground">
-            <div>
-              <h2 className="font-grotesque text-lg font-bold uppercase leading-none tracking-wide">
-                {isLogin ? "Check-In Desk" : "Check-Out Desk"}
-              </h2>
-              <span className="font-teletype text-[9px] uppercase tracking-wider text-primary-foreground/80">
-                ID scanner
-              </span>
-            </div>
-            <span className="border border-foreground bg-background px-2 py-0.5 font-teletype text-[9px] font-bold uppercase tracking-wider text-primary">
-              Scanner online
-            </span>
-          </div>
+        <Card className="gap-0 py-0">
+          <PanelHeader
+            tone="crimson"
+            title={isLogin ? "Check-In Desk" : "Check-Out Desk"}
+            subtitle="ID scanner"
+            actions={
+              <Badge variant="outline" size="sm" className="bg-background text-primary">
+                Scanner online
+              </Badge>
+            }
+          />
 
           <div className="flex flex-col gap-4 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span
                 aria-live="polite"
                 className={cn(
-                  "inline-flex items-center border-2 px-2.5 py-1 font-teletype text-[10px] font-bold uppercase tracking-widest",
+                  "inline-flex items-center border-2 px-2.5 py-1 font-teletype text-2xs font-bold uppercase tracking-widest",
                   pill.className,
                 )}
               >
                 {pill.text}
               </span>
-              <span className="font-teletype text-[9px] uppercase tracking-widest text-muted-foreground">
+              <span className="font-teletype text-3xs uppercase tracking-widest text-muted-foreground">
                 Mode: {isLogin ? "check-in" : "check-out"}
               </span>
             </div>
 
             <VerifiedIdCard result={lastResult} />
 
-            <button
-              type="button"
-              onClick={resetTerminal}
-              className="inline-flex items-center justify-center gap-2 border-2 border-foreground px-4 py-2 font-teletype text-xs font-bold uppercase tracking-widest text-foreground transition-colors hover:bg-foreground hover:text-background"
-            >
+            <Button type="button" variant="outline" size="lg" onClick={resetTerminal}>
               <HugeiconsIcon icon={RotateCcw} />
               Clear and reset
-            </button>
+            </Button>
 
             <form
               onSubmit={handleManualSubmit}
               className="border-t-2 border-foreground pt-3"
             >
-              <label
-                htmlFor="manual-uid"
-                className="mb-1 block font-teletype text-[10px] font-bold uppercase tracking-wider text-foreground"
-              >
+              <Label htmlFor="manual-uid" className="mb-1">
                 Enter a student ID by hand
-              </label>
+              </Label>
               <div className="flex gap-1.5">
-                <input
+                <Input
                   id="manual-uid"
                   value={manualUid}
                   onChange={(e) => setManualUid(e.target.value)}
                   placeholder="CIT ID (E.G. CIT-2023-8812)"
                   aria-label="Manual student ID or card UID"
-                  className="w-full border-2 border-foreground bg-background px-2.5 py-2 font-teletype text-xs font-bold uppercase tracking-wider text-foreground placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none"
+                  className="font-bold uppercase tracking-wider"
                 />
-                <button
-                  type="submit"
-                  disabled={!manualUid.trim()}
-                  className="shrink-0 bg-foreground px-4 py-2 font-teletype text-xs font-bold uppercase tracking-widest text-background transition-colors hover:bg-primary hover:text-primary-foreground disabled:cursor-not-allowed disabled:opacity-40"
-                >
+                <Button type="submit" size="lg" disabled={!manualUid.trim()}>
                   Submit
-                </button>
+                </Button>
               </div>
             </form>
 
             {scan.kind === "idle" && !lastResult && (
-              <p className="flex items-center justify-center gap-2 border-t border-dashed border-foreground/30 pt-3 font-teletype text-[10px] uppercase tracking-wider text-muted-foreground">
+              <p className="flex items-center justify-center gap-2 border-t border-dashed border-foreground/30 pt-3 font-teletype text-2xs uppercase tracking-wider text-muted-foreground">
                 <ScanLine className="h-3.5 w-3.5" />
                 Waiting for the ID scanner…
               </p>
             )}
           </div>
-        </section>
+        </Card>
 
         {/* ── ROSTER COLUMN ─────────────────────────────────────────────── */}
         <LiveEntryRoster

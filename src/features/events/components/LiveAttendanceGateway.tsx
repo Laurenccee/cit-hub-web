@@ -4,6 +4,10 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { PanelHeader } from "@/components/shared/PanelHeader";
+import { LiveDot } from "@/components/shared/LiveDot";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { getRecentCheckinsAction } from "../action/desk-checkin";
 import { createDebouncer, subscribeToAttendance } from "../utils";
@@ -99,10 +103,7 @@ export function LiveAttendanceGateway({
         subtitle="Check-in and check-out desk"
         actions={
           <span className="inline-flex items-center gap-1.5 border border-primary-foreground/50 px-1.5 py-0.5 font-teletype text-micro font-bold uppercase tracking-label-wide">
-            <span className="relative flex h-1.5 w-1.5">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary-foreground opacity-70" />
-              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-primary-foreground" />
-            </span>
+            <LiveDot tone="inverse" size="sm" />
             Online
           </span>
         }
@@ -141,27 +142,17 @@ export function LiveAttendanceGateway({
         {/* GATE LOOKUP */}
         {!isStudent && (
           <div className="flex flex-col gap-2">
-            <label
-              htmlFor={`gate-lookup-${event.id}`}
-              className="font-teletype text-micro font-bold uppercase tracking-label-wider text-foreground"
-            >
-              Enter a student ID
-            </label>
+            <Label htmlFor={`gate-lookup-${event.id}`}>Enter a student ID</Label>
             <form onSubmit={handleManualStamp} className="flex gap-1.5">
-              <input
+              <Input
                 id={`gate-lookup-${event.id}`}
                 type="text"
                 value={manualId}
                 onChange={(e) => setManualId(e.target.value)}
                 placeholder="STUDENT ID"
-                className="w-full min-w-0 border-2 border-foreground bg-background px-2.5 py-1.5 font-teletype text-xs font-bold uppercase tracking-label-wide text-foreground placeholder:text-muted-foreground/60 focus:border-primary focus:outline-none"
+                className="font-bold uppercase tracking-label-wide"
               />
-              <button
-                type="submit"
-                className="shrink-0 border-2 border-foreground bg-foreground px-3 font-teletype text-micro font-bold uppercase tracking-label-wider text-background transition-colors hover:bg-primary hover:text-primary-foreground"
-              >
-                Enter
-              </button>
+              <Button type="submit">Enter</Button>
             </form>
             <EventCheckInButtons eventId={event.id} />
           </div>

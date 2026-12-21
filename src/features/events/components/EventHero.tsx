@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import type { DeskCheckin, EventAttendance, EventItem } from "../types";
 import EditEventButton from "./EditEventButton";
 import EventImage from "./EventImage";
@@ -50,7 +51,7 @@ export default function EventHero({
       <article className="lg:col-span-8 flex min-h-0 flex-col justify-between overflow-hidden border-b border-foreground pb-8 lg:max-h-[52rem] lg:border-b-0 lg:border-r-2 lg:pb-0 lg:pr-8">
         <div className="min-h-0 lg:flex-1 lg:overflow-hidden">
           {/* Category badge & banner */}
-          <div className="flex items-center justify-between bg-foreground text-background px-3 py-1 mb-3 font-[family-name:var(--font-teletype)] text-xs uppercase tracking-widest font-bold">
+          <div className="flex items-center justify-between bg-foreground text-background px-3 py-1 mb-3 font-teletype text-xs uppercase tracking-widest font-bold">
             <span className="flex items-center gap-1.5 text-background">
               <span className="bg-primary text-primary-foreground px-1.5 py-0.5">
                 FEATURED
@@ -64,7 +65,7 @@ export default function EventHero({
             {event.title}
           </h2>
 
-          <div className="flex flex-wrap items-baseline gap-3 mb-4 pb-2 border-b border-foreground text-xs font-[family-name:var(--font-teletype)] text-muted-foreground">
+          <div className="flex flex-wrap items-baseline gap-3 mb-4 pb-2 border-b border-foreground text-xs font-teletype text-muted-foreground">
             <span className="bg-primary text-primary-foreground px-1.5 py-0.5 font-bold uppercase text-[10px]">
               ORGANIZER: {organizerLabel}
             </span>
@@ -85,19 +86,19 @@ export default function EventHero({
               />
               <div className="absolute inset-0 press-halftone mix-blend-multiply opacity-50 pointer-events-none" />
             </div>
-            <div className="bg-secondary text-foreground font-[family-name:var(--font-teletype)] text-[11px] p-2 border-t-2 border-foreground flex flex-col sm:flex-row justify-between items-start sm:items-center gap-1">
-              <span className="font-[family-name:var(--font-press-serif)] italic text-xs">
+            <div className="bg-secondary text-foreground font-teletype text-[11px] p-2 border-t-2 border-foreground flex flex-col sm:flex-row justify-between items-start sm:items-center gap-1">
+              <span className="font-press-serif italic text-xs">
                 FIGURE 1 — Venue &amp; scheduled program location for{" "}
                 {event.title}.
               </span>
-              <span className="font-[family-name:var(--font-teletype)] font-bold text-primary text-[10px] uppercase">
+              <span className="font-teletype font-bold text-primary text-2xs uppercase">
                 EVENT ID #{event.id.slice(0, 6).toUpperCase()}
               </span>
             </div>
           </div>
 
           {/* Two-column copy */}
-          <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 text-[15px] leading-relaxed text-foreground font-[family-name:var(--font-press-serif)] pt-1">
+          <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 text-[15px] leading-relaxed text-foreground font-press-serif pt-1">
             <p className="font-press-serif press-drop-cap text-justify leading-relaxed">
               {clampDescription(description)}
             </p>
@@ -106,7 +107,7 @@ export default function EventHero({
                 Registered students and attendees should check in upon arrival
                 at the venue gate for event credit and attendance logging.
               </p>
-              <div className="border-l-4 border-primary pl-3 py-1.5 bg-accent text-xs font-[family-name:var(--font-teletype)] text-foreground tracking-wide">
+              <div className="border-l-4 border-primary pl-3 py-1.5 bg-accent text-xs font-teletype text-foreground tracking-wide">
                 “STUDENTS MUST PRESENT A VALID CIT STUDENT ID AT THE ENTRANCE
                 FOR ATTENDANCE CONFIRMATION.”
               </div>
@@ -115,20 +116,14 @@ export default function EventHero({
         </div>
 
         {/* Bottom actions */}
-        <div className="mt-6 pt-4 border-t-2 border-foreground flex flex-wrap items-center justify-between gap-4 font-[family-name:var(--font-teletype)] text-xs">
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              href={`/events/${event.slug}`}
-              className="bg-primary hover:bg-primary/90 text-primary-foreground px-4 py-2 font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors"
-            >
-              <span>VIEW EVENT DETAILS</span>
-            </Link>
-            <Link
-              href={`/events/${event.id}/login`}
-              className="border-2 border-foreground bg-card px-4 py-2 font-bold uppercase tracking-wider text-foreground transition-colors hover:bg-foreground hover:text-background"
-            >
-              EVENT GATE LOG IN
-            </Link>
+        <div className="mt-6 pt-4 border-t-2 border-foreground flex flex-wrap items-center justify-between gap-4 font-teletype text-xs">
+          <div className="flex flex-wrap items-center gap-2 pb-0.5 pr-0.5">
+            <Button asChild size="lg">
+              <Link href={`/events/${event.slug}`}>View Event Details</Link>
+            </Button>
+            <Button asChild size="lg" variant="outline">
+              <Link href={`/events/${event.id}/login`}>Event Gate Log In</Link>
+            </Button>
             <EditEventButton event={event} variant="press" />
           </div>
           <div className="text-[11px] font-bold text-muted-foreground uppercase">

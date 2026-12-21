@@ -336,13 +336,9 @@ export function useScanTerminal({
       inflight = true;
       try {
         const data = await getRecentCheckinsAction(eventId);
-        if (cancelled) return;
-        if (data.attendance) {
-          setAttendance((prev) => ({ ...prev, ...data.attendance }));
-        }
-        if (Array.isArray(data.checkins)) {
-          setCheckins((prev) => mergeCheckins(prev, data.checkins));
-        }
+        if (cancelled || !data.success) return;
+        setAttendance((prev) => ({ ...prev, ...data.attendance }));
+        setCheckins((prev) => mergeCheckins(prev, data.checkins));
       } catch {
         // Keep last known state on network failure.
       } finally {

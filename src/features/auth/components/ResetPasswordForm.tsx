@@ -6,9 +6,10 @@ import { SubmitHandler, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { HugeiconsIcon } from '@hugeicons/react';
-import { ArrowRight, Loading02Icon, LockPasswordIcon } from '@hugeicons/core-free-icons';
+import { ArrowRight, LockPasswordIcon } from '@hugeicons/core-free-icons';
 
 import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
 import { ResetPasswordData, ResetPasswordSchema } from '../schema/auth';
 import InputField from '@/components/shared/forms/InputField';
 import PasswordRulesCard from '@/components/shared/forms/PasswordRuleCard';
@@ -66,7 +67,7 @@ export default function ResetPasswordForm() {
                 className="w-full"
             >
                 {isPending ? 'Updating...' : 'Reset Password'}
-                <HugeiconsIcon icon={isPending ? Loading02Icon : ArrowRight} className={isPending ? 'animate-spin' : ''} />
+                {isPending ? <Spinner /> : <HugeiconsIcon icon={ArrowRight} />}
             </Button>
         </form>
     );

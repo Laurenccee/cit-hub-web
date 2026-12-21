@@ -3,6 +3,7 @@
 import { useState, useEffect, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -13,6 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Edit2, Pencil } from "lucide-react";
+import { toast } from "sonner";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import type { EventCategory, EventItem } from "../types";
 import { getEventCategoriesAction } from "../action/create-event";
@@ -44,46 +46,48 @@ export default function EditEventButton({
 
   useEffect(() => {
     if (open && categories.length === 0) {
-      void getEventCategoriesAction().then(setCategories);
+      void getEventCategoriesAction()
+        .then((result) => {
+          if (!result.success) {
+            console.error("Could not load event categories:", result.error);
+            toast.error("Could not load event categories.");
+            return;
+          }
+          setCategories(result.data);
+        })
+        .catch((error: unknown) => {
+          console.error("Could not load event categories:", error);
+          toast.error("Could not load event categories.");
+        });
     }
   }, [open, categories.length]);
 
   if (!isAdmin) return null;
 
+  // A caller-supplied className restyles the trigger (e.g. on dark bands), so
+  // start from the neutral ghost variant instead of the outlined default.
   const defaultTrigger =
     variant === "icon" ? (
-      <button
+      <Button
         type="button"
+        variant={className ? "ghost" : "outline"}
+        size="icon"
         title="Edit Event"
-        className={
-          className ??
-          "border-2 border-foreground bg-card p-1.5 transition-colors hover:bg-primary hover:text-primary-foreground"
-        }
+        aria-label="Edit Event"
+        className={className}
       >
-        <Pencil className="h-3.5 w-3.5" />
-      </button>
-    ) : variant === "press" ? (
-      <button
-        type="button"
-        className={
-          className ??
-          "flex items-center gap-1.5 border-2 border-foreground bg-card px-4 py-2 font-teletype text-xs font-bold uppercase tracking-wider text-foreground transition-colors hover:bg-foreground hover:text-background press-shadow-sm"
-        }
-      >
-        <Edit2 className="h-3.5 w-3.5 text-primary" />
-        <span>EDIT DISPATCH</span>
-      </button>
+        <Pencil />
+      </Button>
     ) : (
-      <button
+      <Button
         type="button"
-        className={
-          className ??
-          "flex h-8 items-center gap-1.5 border-2 border-foreground bg-card px-3 font-teletype text-[11px] font-bold uppercase tracking-widest text-foreground transition-colors hover:bg-foreground hover:text-background press-shadow-sm"
-        }
+        variant={className ? "ghost" : "outline"}
+        size={variant === "press" ? "lg" : "default"}
+        className={className}
       >
-        <Pencil className="h-3.5 w-3.5" />
-        <span>Edit Event</span>
-      </button>
+        {variant === "press" ? <Edit2 className="text-primary" /> : <Pencil />}
+        <span>{variant === "press" ? "EDIT DISPATCH" : "Edit Event"}</span>
+      </Button>
     );
 
   return (

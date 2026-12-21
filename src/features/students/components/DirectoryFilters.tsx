@@ -1,6 +1,9 @@
 "use client";
 
-import { FilterTapeChip } from "@/components/shared/listing/FilterTape";
+import {
+  FilterTape,
+  FilterTapeChip,
+} from "@/components/shared/listing/FilterTape";
 import { FilterTickerLink } from "@/components/shared/listing/FilterTicker";
 import type { DirectoryFiltersProps, MajorFilter } from "../types";
 import { RFID_OPTIONS, YEAR_LEVELS } from "../hooks/useStudentDirectory";
@@ -42,7 +45,7 @@ export default function DirectoryFilters({
   return (
     <>
       {/* MAJOR FILTER TAPE */}
-      <div className="mt-3 flex flex-wrap items-stretch border-2 border-foreground bg-card font-teletype text-xs uppercase">
+      <FilterTape>
         <FilterTapeChip
           label="All students"
           count={counts.ALL ?? 0}
@@ -67,7 +70,7 @@ export default function DirectoryFilters({
             onClick={() => selectMajor(code)}
           />
         ))}
-      </div>
+      </FilterTape>
 
       {/* YEAR LEVEL + CREDENTIAL TICKER */}
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-foreground pt-2">

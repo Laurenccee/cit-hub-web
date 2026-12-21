@@ -4,10 +4,9 @@ import { useCallback, useState, type FormEvent, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { PanelHeader } from "@/components/shared/PanelHeader";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowRightIcon, ArrowLeftIcon } from "@hugeicons/core-free-icons";
-import { cn } from "@/lib/utils";
+import { Spinner } from "@/components/ui/spinner";
 import { SetupStepper } from "@/components/shared/wizard/SetupStepper";
 
 export interface WizardStep {
@@ -164,10 +163,11 @@ export function SetupWizard({
                     className="gap-1.5"
                   >
                     {isPending ? "Saving..." : "Complete Setup"}
-                    <HugeiconsIcon
-                      icon={ArrowRightIcon}
-                      className={cn(isPending && "animate-spin", "size-4")}
-                    />
+                    {isPending ? (
+                      <Spinner />
+                    ) : (
+                      <HugeiconsIcon icon={ArrowRightIcon} className="size-4" />
+                    )}
                   </Button>
                 ) : (
                   <Button

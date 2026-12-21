@@ -7,13 +7,15 @@ import { MobileNav } from "./MobileNavBar";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { Button } from "../ui/button";
+import { Spinner } from "../ui/spinner";
 import { useTransition } from "react";
 import { toast } from "sonner";
 import { usePathname, useRouter } from "next/navigation";
 import { signOutAction } from "@/features/auth/action";
 import { ROUTES } from "@/utils/constants/routes";
 import { academicYearLabel } from "@/utils/formatters";
-import { ArrowRight, Loader2, LogOut } from "lucide-react";
+import { ArrowRight, LogOut } from "lucide-react";
+import { PageContainer } from "./PageLayout";
 
 /** Thin ink rule that separates the control clusters in the desk bar. */
 function HeaderRule({ className }: { className?: string }) {
@@ -23,9 +25,9 @@ function HeaderRule({ className }: { className?: string }) {
 function HeaderShell({ children }: { children: React.ReactNode }) {
   return (
     <header className="sticky top-0 z-50 w-full border-b-2 border-foreground bg-card/95 backdrop-blur">
-      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 md:px-8">
+      <PageContainer className="h-14 flex-row items-center justify-between gap-4">
         {children}
-      </div>
+      </PageContainer>
     </header>
   );
 }
@@ -137,7 +139,7 @@ function SignOutButton({ onSignOut, isPending }: { onSignOut: () => void; isPend
       className="gap-1.5 px-2.5 text-muted-foreground hover:text-foreground"
     >
       {isPending ? (
-        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+        <Spinner className="size-3.5" />
       ) : (
         <LogOut className="h-3.5 w-3.5" />
       )}

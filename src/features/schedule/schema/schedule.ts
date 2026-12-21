@@ -1,12 +1,12 @@
 import * as z from "zod/mini";
 import { DAYS_OF_WEEK, SUBJECT_TYPES } from "../types";
 
-export const DAY_VALUES = DAYS_OF_WEEK.map((d) => d.value) as [
+const DAY_VALUES = DAYS_OF_WEEK.map((d) => d.value) as [
   string,
   ...string[],
 ];
 
-export const SUBJECT_TYPE_VALUES = SUBJECT_TYPES.map((t) => t.value) as [
+const SUBJECT_TYPE_VALUES = SUBJECT_TYPES.map((t) => t.value) as [
   string,
   ...string[],
 ];
@@ -14,14 +14,14 @@ export const SUBJECT_TYPE_VALUES = SUBJECT_TYPES.map((t) => t.value) as [
 /** Deletion carries no payload; the target id is a function argument. */
 export const DeleteByIdSchema = z.object({});
 
-export const YEAR_LEVEL_VALUES = [
+const YEAR_LEVEL_VALUES = [
   "1st Year",
   "2nd Year",
   "3rd Year",
   "4th Year",
 ] as [string, ...string[]];
 
-export const ENROLLMENT_TYPES = ["sit_in", "added", "dropped"] as [
+const ENROLLMENT_TYPES = ["sit_in", "added", "dropped"] as [
   string,
   ...string[],
 ];
@@ -40,7 +40,7 @@ export const UpdateSubjectSchema = z.extend(CreateSubjectSchema, {
 });
 
 /** One weekly meeting slot for a subject assignment. */
-export const ScheduleMeetingSlotSchema = z.object({
+const ScheduleMeetingSlotSchema = z.object({
   dayOfWeek: z.enum(DAY_VALUES, {
     message: "Please select a day",
   }),
@@ -120,7 +120,6 @@ export const UpdateStudentEnrollmentSchema = z.extend(
 
 export type CreateSubjectData = z.infer<typeof CreateSubjectSchema>;
 export type UpdateSubjectData = z.infer<typeof UpdateSubjectSchema>;
-export type ScheduleMeetingSlotData = z.infer<typeof ScheduleMeetingSlotSchema>;
 export type CreateClassSectionData = z.infer<typeof CreateClassSectionSchema>;
 export type UpdateClassSectionData = z.infer<typeof UpdateClassSectionSchema>;
 export type CreateSubjectAssignmentData = z.infer<

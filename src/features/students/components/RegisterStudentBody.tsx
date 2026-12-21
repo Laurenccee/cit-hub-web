@@ -3,11 +3,11 @@
 import { useTransition } from "react";
 import { SubmitHandler, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2 } from "lucide-react";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { MailIcon } from "@hugeicons/core-free-icons";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { DialogFooter } from "@/components/ui/dialog";
 import InputField from "@/components/shared/forms/InputField";
 import { RegisterStudentData, RegisterStudentSchema } from "../schema/student";
@@ -78,7 +78,7 @@ export default function RegisterStudentBody({
           disabled={isPending}
         >
           {isPending ? (
-            <Loader2 size={16} className="animate-spin" />
+            <Spinner />
           ) : (
             "Add Student"
           )}

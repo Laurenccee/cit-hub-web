@@ -39,7 +39,7 @@ export interface Personnel {
     employee_id: string;
     contact_number?: string | null;
     social_media: SocialMedia;
-    profile_picture_url?: string;
+    profile_picture_url?: string | null;
     rank_id?: string | null;
     designation_id?: string | null;
     ranks?: Rank | null;

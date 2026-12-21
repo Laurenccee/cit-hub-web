@@ -2,7 +2,7 @@
 
 import { Button } from '@/components/ui/button';
 import { DialogFooter } from '@/components/ui/dialog';
-import { Loader2 } from 'lucide-react';
+import { Spinner } from '@/components/ui/spinner';
 import { useTransition } from 'react';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { MailIcon } from '@hugeicons/core-free-icons';
@@ -62,7 +62,7 @@ export default function RegisterPersonnelBody({ onSuccess }: { onSuccess: () => 
 
             <DialogFooter className="border-t pt-4">
                 <Button type="submit" form={FORM_ID} size="xl" disabled={isPending}>
-                    {isPending ? <Loader2 size={16} className="animate-spin" /> : 'Add Personnel'}
+                    {isPending ? <Spinner /> : 'Add Personnel'}
                 </Button>
             </DialogFooter>
         </>

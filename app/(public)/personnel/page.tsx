@@ -5,13 +5,18 @@ import {
   getPersonnelPageData,
 } from "@/features/personnel/action/queries";
 import { Masthead } from "@/components/layouts/Masthead";
+import { PageContainer } from "@/components/layouts/PageLayout";
 import { mastheadDateline } from "@/utils/formatters";
+import { unwrapQueryResult } from "@/types/action";
 
 export default async function PersonnelPage() {
-  const [{ ranks, designations }, { success, data: personnel }] =
-    await Promise.all([getPersonnelPageData(), getPersonnel()]);
+  const [pageData, personnelResult] = await Promise.all([
+    getPersonnelPageData(),
+    getPersonnel(),
+  ]);
 
-  const roster = success && personnel ? personnel : [];
+  const { ranks, designations } = pageData;
+  const roster = unwrapQueryResult(personnelResult);
   const todayFormatted = mastheadDateline();
 
   return (
@@ -40,13 +45,13 @@ export default async function PersonnelPage() {
         right={todayFormatted}
       />
 
-      <div className="mx-auto w-full max-w-7xl space-y-8 px-4 py-6 sm:px-8">
+      <PageContainer className="gap-8 py-6">
         <PersonnelDirectory
           personnel={roster}
           ranks={ranks}
           designations={designations}
         />
-      </div>
+      </PageContainer>
     </div>
   );
 }

@@ -1,7 +1,17 @@
 'use server';
 
-import { uidVariants, toDeskStudent, ATTENDEE_SELECT } from '../utils';
+import { uidVariants } from '../utils';
+import { toDeskStudent, ATTENDEE_SELECT } from './attendee';
 import type { DeskStudent, AttendeeVia } from '../types';
+import type { QueryError } from '@/types/action';
+
+type CardLookupResult =
+  | { success: true; student: DeskStudent | null }
+  | { success: false; error: QueryError };
+
+type AttendeeLookupResult =
+  | { success: true; student: DeskStudent | null; via: AttendeeVia | null }
+  | { success: false; error: QueryError };
 
 /**
  * Resolve a tapped card to a student. Uses the service-role client because
@@ -11,7 +21,7 @@ import type { DeskStudent, AttendeeVia } from '../types';
 // fallow-ignore-next-line unused-server-action
 export async function lookupStudentByCardAction(
   cardUid: string,
-): Promise<{ success: boolean; student: DeskStudent | null }> {
+): Promise<CardLookupResult> {
   const { createAdminClient } = await import('@/lib/supabase/admin');
   const admin = createAdminClient();
 
@@ -24,7 +34,7 @@ export async function lookupStudentByCardAction(
 
   if (error) {
     console.error('RFID lookup error:', error.message);
-    return { success: false, student: null };
+    return { success: false, error };
   }
   if (!data) return { success: true, student: null };
 
@@ -38,16 +48,12 @@ export async function lookupStudentByCardAction(
  * tap never misresolves; the student-ID match is case-insensitive exact.
  * Read-only: nothing is written while the tap is being resolved.
  */
-export async function resolveAttendeeAction(identifier: string): Promise<{
-  success: boolean;
-  student: DeskStudent | null;
-  via: AttendeeVia | null;
-}> {
+export async function resolveAttendeeAction(identifier: string): Promise<AttendeeLookupResult> {
   const trimmed = identifier.trim();
   if (!trimmed) return { success: true, student: null, via: null };
 
   const cardLookup = await lookupStudentByCardAction(trimmed);
-  if (!cardLookup.success) return { success: false, student: null, via: null };
+  if (!cardLookup.success) return cardLookup;
   if (cardLookup.student) return { success: true, student: cardLookup.student, via: 'card' };
 
   const { createAdminClient } = await import('@/lib/supabase/admin');
@@ -63,7 +69,7 @@ export async function resolveAttendeeAction(identifier: string): Promise<{
 
     if (byIdError) {
       console.error('Student lookup error:', byIdError.message);
-      return { success: false, student: null, via: null };
+      return { success: false, error: byIdError };
     }
     if (byId) return { success: true, student: toDeskStudent(byId), via: 'student_id' };
   }
@@ -77,7 +83,7 @@ export async function resolveAttendeeAction(identifier: string): Promise<{
 
   if (error) {
     console.error('Student ID lookup error:', error.message);
-    return { success: false, student: null, via: null };
+    return { success: false, error };
   }
   if (!data) return { success: true, student: null, via: null };
 

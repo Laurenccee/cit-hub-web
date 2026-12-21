@@ -27,7 +27,7 @@ export interface Student {
   rfid_uid?: string | null;
   created_at?: string;
   updated_at?: string;
-  profiles?: { email: string; role_id?: number } | null;
+  profiles?: { email: string | null; role_id?: number | null } | null;
   courses?: Course | null;
   majors?: Major | null;
   /** Every seat this student holds or held, embedded from `organization_members`. */
@@ -94,20 +94,6 @@ export interface PioneerRecord {
   major: string | null;
   majorCode: string | null;
   enrolledAt: string | null;
-}
-
-/** The `students` side of a `pioneers` / `tech_forge` row. */
-export interface RosterSeatStudent {
-  id: string;
-  first_name: string;
-  last_name: string;
-  student_id?: string | null;
-  year_level?: string | null;
-  section?: string | null;
-  profile_picture_url?: string | null;
-  created_at?: string | null;
-  courses?: Course | null;
-  majors?: Major | null;
 }
 
 /** `public.organizations` as embedded through a membership's role. */
@@ -188,10 +174,39 @@ export interface UseStudentFormProps {
 export type MajorFilter = string;
 
 export interface StudentDirectoryProps {
-  students: DirectoryStudent[];
+  directory: StudentDirectoryPage;
   courses: Course[];
   majors: Major[];
 }
+
+export interface StudentDirectoryPage {
+  students: DirectoryStudent[];
+  total: number;
+  page: number;
+  pageCount: number;
+  pageSize: number;
+  counts: Record<string, number>;
+  yearCounts: Record<string, number>;
+  rfidCounts: Record<string, number>;
+  filters: {
+    search: string;
+    year: string;
+    rfid: string;
+    major: MajorFilter;
+  };
+}
+
+export type StudentDirectoryExportRow = Pick<
+  DirectoryStudent,
+  | "firstName"
+  | "lastName"
+  | "yearLevel"
+  | "studentId"
+  | "course"
+  | "major"
+  | "rfidStatus"
+  | "rfidUid"
+>;
 
 export interface DirectoryFiltersProps {
   majors: Major[];

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
+import { PageContainer } from './PageLayout';
 
 /** Copy that is identical on every public masthead. */
 const CIT_PRESS = {
@@ -65,7 +66,8 @@ export function Masthead({
     className,
 }: MastheadProps) {
     return (
-        <header className={cn('mx-auto w-full max-w-7xl px-4 pb-2 pt-5 sm:px-8', className)}>
+        <header className={className}>
+          <PageContainer className="pb-2 pt-5">
             <MastheadRow
                 left={topLeft}
                 center={topCenter}
@@ -93,6 +95,7 @@ export function Masthead({
                     className="mt-2 border-t border-foreground pt-1 text-xs text-muted-foreground"
                 />
             </div>
+          </PageContainer>
         </header>
     );
 }

@@ -81,7 +81,7 @@ export function EventDetailHero({ event }: { event: EventItem }) {
           <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-teletype text-micro font-bold uppercase tracking-label-wider text-background/80">
             <span className="inline-flex items-center gap-1.5">
               <Clock className="h-3 w-3" />
-              {formatRange(event.start_date, event.end_date)}
+              {formatRange(event.start_date, event.end_date ?? undefined)}
             </span>
             <span aria-hidden="true" className="text-background/40">
               /
@@ -103,7 +103,7 @@ export function EventDetailHero({ event }: { event: EventItem }) {
         <MetaCell label="Schedule">
           <Clock className="h-3.5 w-3.5 shrink-0 text-primary" />
           <span className="leading-tight">
-            {formatRange(event.start_date, event.end_date)}
+            {formatRange(event.start_date, event.end_date ?? undefined)}
           </span>
         </MetaCell>
         <MetaCell label="Host">

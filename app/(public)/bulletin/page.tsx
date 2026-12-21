@@ -1,13 +1,49 @@
 import { NewsHero } from "@/features/bulletin/components/NewsHero";
-import { getBulletinPageData } from "@/features/bulletin/action/queries";
 import AddNewsButton from "@/features/bulletin/components/AddNewsButton";
 import NewsListing from "@/features/bulletin/components/NewsListing";
 import { NewsWireTicker } from "@/features/bulletin/components/NewsWireTicker";
 import { Masthead } from "@/components/layouts/Masthead";
+import { PageContainer } from "@/components/layouts/PageLayout";
+import { CardEmptyState } from "@/components/shared/CardEmptyState";
 import { mastheadDateline } from "@/utils/formatters";
+import {
+  getBulletinListingPage,
+  getBulletinPageData,
+  type BulletinSortOrder,
+} from "@/features/bulletin/action/queries";
+import { unwrapQueryResult } from "@/types/action";
+import { parsePageNumber } from "@/utils/listing";
 
-export default async function NewsAndAnnouncementsPage() {
-  const { contentTypes, featuredNews, news } = await getBulletinPageData();
+type BulletinPageProps = {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
+
+function firstParam(value: string | string[] | undefined) {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function sortOrder(value: string | undefined): BulletinSortOrder {
+  return value === "oldest" || value === "alphabetical" ? value : "latest";
+}
+
+export default async function NewsAndAnnouncementsPage({
+  searchParams,
+}: BulletinPageProps) {
+  const params = await searchParams;
+  const search = firstParam(params.q) ?? "";
+  const contentTypeId = firstParam(params.type) ?? "";
+  const selectedSort = sortOrder(firstParam(params.sort));
+  const [pageData, listingResult] = await Promise.all([
+    getBulletinPageData({ newsLimit: 8 }),
+    getBulletinListingPage({
+      search,
+      contentTypeId,
+      sort: selectedSort,
+      page: parsePageNumber(params.page),
+    }),
+  ]);
+  const listing = unwrapQueryResult(listingResult);
+  const { contentTypes, featuredNews, news } = pageData;
 
   const todayFormatted = mastheadDateline();
 
@@ -26,23 +62,17 @@ export default async function NewsAndAnnouncementsPage() {
         right={todayFormatted}
       />
 
-      <main className="max-w-7xl mx-auto w-full px-4 sm:px-8 py-6 space-y-10">
-        <section className="border-4 border-foreground bg-card press-shadow-heavy">
-          {featuredNews && featuredNews.length > 0 ? (
+      <PageContainer className="gap-10 py-6">
+        {featuredNews && featuredNews.length > 0 ? (
+          <section className="border-4 border-foreground bg-card press-shadow-heavy">
             <NewsHero news={featuredNews[0]} />
-          ) : (
-            <div className="flex min-h-48 items-center justify-center border-dashed border-2 border-muted-foreground/40 bg-secondary/20 m-4">
-              <div className="flex flex-col items-center gap-2 py-8 text-center">
-                <div className="font-teletype text-2xs font-bold uppercase tracking-widest text-primary mb-1">
-                  NO FEATURED ARTICLE
-                </div>
-                <p className="font-press-serif italic text-sm text-muted-foreground">
-                  Published news will appear here as the featured lead article.
-                </p>
-              </div>
-            </div>
-          )}
-        </section>
+          </section>
+        ) : (
+          <CardEmptyState
+            title="No featured article"
+            description="Published news will appear here as the featured lead article."
+          />
+        )}
 
         <section className="space-y-6">
           <div className="border-b-4 border-foreground pb-3">
@@ -51,16 +81,25 @@ export default async function NewsAndAnnouncementsPage() {
                 <span className="font-teletype text-xs font-bold uppercase tracking-widest text-primary block mb-0.5">
                   SCHEDULE OF DISPATCHES &amp; ADVISORIES
                 </span>
-                <h2 className="font-[family-name:var(--font-grotesque)] font-bold uppercase tracking-tight text-foreground leading-none text-3xl sm:text-4xl">
+                <h2 className="font-grotesque font-bold uppercase tracking-tight text-foreground leading-none text-3xl sm:text-4xl">
                   CAMPUS BULLETIN BOARD
                 </h2>
               </div>
               <AddNewsButton contentTypes={contentTypes} />
             </div>
           </div>
-          <NewsListing news={news} contentTypes={contentTypes} />
+          <NewsListing
+            news={listing.items}
+            contentTypes={contentTypes}
+            total={listing.total}
+            page={listing.page}
+            pageCount={listing.pageCount}
+            search={search}
+            contentTypeId={contentTypeId}
+            sortOrder={selectedSort}
+          />
         </section>
-      </main>
+      </PageContainer>
     </div>
   );
 }

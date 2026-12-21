@@ -1,7 +1,7 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { CardContent } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 import InputField from '@/components/shared/forms/InputField';
 import { Label } from '@/components/ui/label';

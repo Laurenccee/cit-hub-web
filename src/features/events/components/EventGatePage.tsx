@@ -8,6 +8,7 @@ import GateTerminal from "./GateTerminal";
 import { Masthead } from "@/components/layouts/Masthead";
 import { mastheadDateline } from "@/utils/formatters";
 import { LiveAttendanceTicker } from "./LiveAttendanceTicker";
+import { unwrapQueryResult } from "@/types/action";
 
 interface EventGatePageProps {
   params: Promise<{ slug: string }>;
@@ -20,22 +21,24 @@ export default async function EventGatePage({
   mode,
 }: EventGatePageProps) {
   const { slug } = await params;
-  const { data: event } = await GetEventByIdOrSlug(slug);
+  const eventResult = await GetEventByIdOrSlug(slug);
+  if (!eventResult.success) throw new Error(eventResult.error.message);
+  const event = eventResult.data;
   if (!event) notFound();
 
-  const [{ data: checkins }, attendance] = await Promise.all([
+  const [checkinsResult, attendance] = await Promise.all([
     GetDeskCheckins(event.id, 50),
     GetEventAttendance(event.id),
   ]);
+  const initialCheckins = unwrapQueryResult(checkinsResult);
 
-  const isLogin = mode === "in";
   const todayFormatted = mastheadDateline();
 
   return (
     <div className="flex flex-col">
       <LiveAttendanceTicker
         eventId={event.id}
-        initialCheckins={checkins}
+        initialCheckins={initialCheckins}
         mode={mode}
       />
       <Masthead
@@ -44,14 +47,14 @@ export default async function EventGatePage({
         right={todayFormatted}
       />
 
-      <main className="max-w-7xl mx-auto w-full px-4 sm:px-8 py-6">
+      <div className="max-w-7xl mx-auto w-full px-4 sm:px-8 py-6">
         <GateTerminal
           event={event}
           mode={mode}
-          initialCheckins={checkins}
+          initialCheckins={initialCheckins}
           initialAttendance={attendance}
         />
-      </main>
+      </div>
     </div>
   );
 }

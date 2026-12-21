@@ -2,6 +2,7 @@
 
 import { useRef } from "react";
 import { DialogFooter } from "@/components/ui/dialog";
+import { Spinner } from "@/components/ui/spinner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -9,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import { Controller } from "react-hook-form";
-import { Loader2, Calendar, MapPin, Image as ImageIcon } from "lucide-react";
+import { Calendar, MapPin, Image as ImageIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import ComboboxField from "@/components/shared/forms/ComboboxField";
 import ImageDropzone from "@/components/shared/media/ImageDropzone";
@@ -394,7 +395,7 @@ export default function CreateEventDialogBody({
         >
           {isPending ? (
             <>
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              <Spinner />
               {isEditMode ? "Saving..." : "Creating..."}
             </>
           ) : (

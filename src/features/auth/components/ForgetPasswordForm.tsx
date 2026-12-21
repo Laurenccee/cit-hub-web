@@ -2,13 +2,14 @@
 
 import InputField from '@/components/shared/forms/InputField';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Email, Loading02Icon, User03Icon } from '@hugeicons/core-free-icons';
+import { Email, User03Icon } from '@hugeicons/core-free-icons';
 import { HugeiconsIcon } from '@hugeicons/react';
 import { useTransition } from 'react';
 import { ForgetPasswordData, ForgetPasswordSchema } from '../schema/auth';
 import { SubmitHandler, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
 import { forgetPasswordAction } from '../action';
 import { useRouter } from 'next/navigation';
 import { ROUTES } from '@/utils/constants/routes';
@@ -58,7 +59,7 @@ export default function ForgetPasswordForm() {
             <Button form="forget-password-form" size="xl" className="w-full" disabled={isPending}>
                 {isPending ? 'Sending reset link...' : 'Send reset link'}
                 {isPending ? (
-                    <HugeiconsIcon icon={Loading02Icon} className="animate-spin" />
+                    <Spinner />
                 ) : (
                     <HugeiconsIcon icon={Email} />
                 )}

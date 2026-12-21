@@ -1,6 +1,7 @@
 'use server';
 
 import { getAuthorizedAdmin } from '@/actions';
+import type { ActionResult } from '@/types/action';
 
 /**
  * Remove one attendance record from the roster. Admin only — the gate pages
@@ -9,7 +10,7 @@ import { getAuthorizedAdmin } from '@/actions';
  */
 export async function deleteAttendanceRecordAction(
   recordId: string,
-): Promise<{ success: boolean; message: string }> {
+): Promise<ActionResult> {
   const authorized = await getAuthorizedAdmin();
   if (!authorized) {
     return { success: false, message: 'Only admins can remove attendance records. Sign in as admin first.' };

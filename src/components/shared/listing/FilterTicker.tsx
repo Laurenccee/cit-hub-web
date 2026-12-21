@@ -25,7 +25,7 @@ export function FilterTickerLink({
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "font-teletype text-xs uppercase tracking-wider transition-colors",
+        "font-teletype text-xs uppercase tracking-wider outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         active
           ? "bg-foreground px-2 py-0.5 font-bold text-background"
           : "text-muted-foreground hover:text-primary",

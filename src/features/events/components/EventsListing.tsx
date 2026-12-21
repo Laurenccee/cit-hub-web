@@ -1,19 +1,28 @@
-"use client";
-
-import { useState } from "react";
-import { LISTING_PAGE_SIZE, paginate } from "@/utils/listing";
+import Link from "next/link";
+import { CalendarX } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { CardEmptyState } from "@/components/shared/CardEmptyState";
+import {
+  FolioFooter,
+  FolioPagination,
+} from "@/components/shared/listing/FolioPagination";
+import { LinkTabs } from "@/components/shared/listing/LinkTabs";
+import { ListingHeader } from "@/components/shared/listing/ListingHeader";
+import { SearchForm } from "@/components/shared/listing/SearchForm";
+import { buildListingHref } from "@/utils/listing";
 import type { EventCategory, EventItem } from "../types";
 import EventCard from "./EventCard";
 import CreateEventButton from "./CreateEventButton";
-import {
-  filterAndSortEvents,
-  type EventsSortOrder as SortOrder,
-  type EventsTab as Tab,
-} from "../lib/listing";
+import type { EventListingTab as Tab } from "../action/queries";
 
 interface EventsListingProps {
   events: EventItem[];
   categories?: EventCategory[];
+  total: number;
+  page: number;
+  pageCount: number;
+  search: string;
+  activeTab: Tab;
 }
 
 const tabs: { label: string; value: Tab }[] = [
@@ -23,161 +32,93 @@ const tabs: { label: string; value: Tab }[] = [
   { label: "THIS MONTH", value: "month" },
 ];
 
-const chronologyItems: { label: string; value: Tab }[] = [
-  { label: "CURRENT FORTNIGHT", value: "week" },
-  { label: "NOVEMBER SITTINGS", value: "month" },
-  { label: "WINTER COMMENCEMENT", value: "upcoming" },
-  { label: "SPRING TERM", value: "all" },
-];
-
-export default function EventsListing({ events, categories = [] }: EventsListingProps) {
-  const [activeTab, setActiveTab] = useState<Tab>("all");
-  const [searchTerm, setSearchTerm] = useState("");
-  const [sortOrder, setSortOrder] = useState<SortOrder>("soonest");
-  const [currentPage, setCurrentPage] = useState(1);
-
-  const selectTab = (tab: Tab) => {
-    setActiveTab(tab);
-    setCurrentPage(1);
-  };
-
-  const filteredEvents = filterAndSortEvents(
-    events,
-    activeTab,
-    searchTerm,
-    sortOrder,
-    new Date(),
-  );
-
-  const { pageItems, pageCount } = paginate(
-    filteredEvents,
-    currentPage,
-    LISTING_PAGE_SIZE,
-  );
-
-  const clearFilters = () => {
-    setSearchTerm("");
-    setActiveTab("all");
-    setSortOrder("soonest");
-    setCurrentPage(1);
-  };
+export default function EventsListing({
+  events,
+  categories = [],
+  total,
+  page,
+  pageCount,
+  search,
+  activeTab,
+}: EventsListingProps) {
+  const listingHref = (changes: Record<string, string | number | undefined>) =>
+    buildListingHref("/events", {
+      q: search || undefined,
+      tab: activeTab === "all" ? undefined : activeTab,
+      ...changes,
+    });
 
   return (
     <section className="space-y-6 pt-2">
-      {/* SECTION HEADLINE WITH HEAVY RULES */}
-      <div className="border-b-4 border-foreground pb-3">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-          <div className="flex flex-col flex-1/2">
-            <span className="font-teletype text-xs font-bold uppercase tracking-widest text-primary block mb-0.5">
-              SCHEDULE OF EVENTS
-            </span>
-            <h3 className="text-3xl sm:text-4xl md:text-5xl font-grotesque font-bold uppercase tracking-tight text-foreground leading-none">
-              CAMPUS REPERTORY &amp; ASSEMBLY CALENDAR
-            </h3>
-          </div>
-
-          <div className="flex flex-col flex-1/2 items-center gap-2">
-            <div className="relative w-full">
-              <input
-                type="search"
-                value={searchTerm}
-                onChange={(e) => {
-                  setSearchTerm(e.target.value);
-                  setCurrentPage(1);
-                }}
-                placeholder="SEARCH ARTICLES..."
-                className="w-full font-teletype text-xs bg-card border-2 border-foreground px-3 py-1.5 focus:border-primary focus:outline-none uppercase tracking-wider placeholder:text-muted-foreground/60"
-              />
-            </div>
-            <div className="flex justify-end w-full">
-              {categories.length > 0 && <CreateEventButton categories={categories} />}
-            </div>
-          </div>
+      <ListingHeader
+        eyebrow="Schedule of Events"
+        title="Campus Repertory &amp; Assembly Calendar"
+        actions={
+          <>
+            <SearchForm
+              action="/events"
+              search={search}
+              placeholder="SEARCH EVENTS..."
+              ariaLabel="Search events"
+              hiddenFields={{ tab: activeTab === "all" ? undefined : activeTab }}
+              className="min-w-[220px] flex-1 md:flex-none"
+            />
+            {categories.length > 0 && <CreateEventButton categories={categories} />}
+          </>
+        }
+      >
+        <div className="mt-3 flex flex-wrap items-center gap-4 border-t border-foreground pt-2">
+          <LinkTabs
+            ariaLabel="Event schedule"
+            tabs={tabs.map((tab) => ({
+              label: tab.label,
+              href: listingHref({
+                tab: tab.value === "all" ? undefined : tab.value,
+                page: undefined,
+              }),
+              active: activeTab === tab.value,
+            }))}
+          />
         </div>
+      </ListingHeader>
 
-        <div className="flex flex-wrap items-center gap-4 mt-3 pt-2 border-t border-foreground text-xs font-[family-name:var(--font-teletype)] uppercase text-muted-foreground">
-          <div className="flex border-2 border-foreground font-teletype text-xs uppercase bg-card overflow-x-auto">
-            {tabs.map((tab, idx) => (
-              <button
-                key={tab.value}
-                onClick={() => selectTab(tab.value)}
-                className={`px-3 py-1 font-bold transition-colors whitespace-nowrap ${idx > 0 ? "border-l border-foreground" : ""
-                  } ${activeTab === tab.value
-                    ? "bg-foreground text-background"
-                    : "hover:bg-primary hover:text-primary-foreground text-foreground"
-                  }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {pageItems.length > 0 ? (
+      {events.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {pageItems.map((event) => (
+          {events.map((event) => (
             <EventCard key={event.id} event={event} />
           ))}
         </div>
       ) : (
-        <div className="border-2 border-dashed border-foreground p-10 text-center bg-card">
-          <div className="inline-block border border-foreground px-3 py-0.5 font-[family-name:var(--font-teletype)] text-[10px] font-bold uppercase tracking-widest text-primary mb-3">
-            NO ARTICLE FILED
-          </div>
-          <p className="font-[family-name:var(--font-press-serif)] italic text-sm text-muted-foreground leading-snug mb-4">
-            No events match these inquiry parameters. Adjust the wire filters or search criteria.
-          </p>
-          <button
-            onClick={clearFilters}
-            className="border-2 border-foreground hover:bg-foreground hover:text-background font-[family-name:var(--font-teletype)] text-xs uppercase font-bold tracking-widest px-4 py-1.5 transition-colors"
-          >
-            RESET DESK QUERY
-          </button>
-        </div>
+        <CardEmptyState
+          icon={<CalendarX />}
+          title="No article filed"
+          description="No events match these inquiry parameters. Adjust the wire filters or search criteria."
+          className="bg-card py-10"
+          action={
+            <Button asChild variant="outline" size="sm">
+              <Link href="/events">Reset desk query</Link>
+            </Button>
+          }
+        />
       )}
 
       {/* PRESS FOLIO PAGINATION */}
       {pageCount > 1 && (
-        <div className="border-t-4 border-b-2 border-foreground py-3 mt-8 flex flex-wrap items-center justify-between gap-4 font-[family-name:var(--font-teletype)] text-xs uppercase">
-          <div className="flex items-center gap-2">
-            <span className="text-muted-foreground">SECTION FOLIO:</span>
-            <span className="font-bold text-foreground">
-              SECTION B • SHEET {currentPage} OF {pageCount}
-            </span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <button
-              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              disabled={currentPage === 1}
-              className="px-3 py-1 border-2 border-foreground font-bold hover:bg-foreground hover:text-background transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              ← PREV
-            </button>
-            {Array.from({ length: pageCount }, (_, i) => i + 1).map((page) => (
-              <button
-                key={page}
-                onClick={() => setCurrentPage(page)}
-                className={`px-3 py-1 font-bold transition-colors ${page === currentPage
-                  ? "bg-primary text-primary-foreground"
-                  : "border-2 border-foreground hover:bg-foreground hover:text-background"
-                  }`}
-              >
-                {page}
-              </button>
-            ))}
-            <button
-              onClick={() => setCurrentPage((p) => Math.min(pageCount, p + 1))}
-              disabled={currentPage === pageCount}
-              className="px-3 py-1 border-2 border-foreground font-bold hover:bg-foreground hover:text-background transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              NEXT →
-            </button>
-          </div>
-          <div className="text-[11px] text-muted-foreground font-bold">
-            PRESS ROOM TELETYPE OPERATOR: STN-9
-          </div>
-        </div>
+        <FolioFooter
+          status={
+            <>
+              Section B • Sheet {page} of {pageCount}
+            </>
+          }
+          summary={<>{total.toLocaleString()} events in register</>}
+        >
+          <FolioPagination
+            page={page}
+            pageCount={pageCount}
+            ariaLabel="Event listing sheets"
+            getHref={(sheet) => listingHref({ page: sheet })}
+          />
+        </FolioFooter>
       )}
     </section>
   );

@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { academicYearLabel } from "@/utils/formatters";
+import { PageContainer } from "./PageLayout";
 
 const footerColumns = [
   {
@@ -31,16 +32,16 @@ export default function Footer() {
   if (isSetup) return null;
 
   return (
-    <footer className="mt-16 border-t-8 border-foreground bg-card text-foreground font-[family-name:var(--font-teletype)]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-8 pt-10 pb-8">
+    <footer className="mt-16 border-t-8 border-foreground bg-card text-foreground font-teletype">
+      <PageContainer className="pt-10 pb-8">
         {/* Top colophon grid */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-8">
           {/* Brand column */}
           <div className="space-y-3">
-            <h5 className="font-[family-name:var(--font-grotesque)] font-bold uppercase text-xl tracking-wider text-primary">
+            <h5 className="font-grotesque font-bold uppercase text-xl tracking-wider text-primary">
               The CIT Chronicle
             </h5>
-            <p className="font-[family-name:var(--font-press-serif)] text-xs text-muted-foreground leading-relaxed">
+            <p className="font-press-serif text-xs text-muted-foreground leading-relaxed">
               The authoritative collegiate portal of CIT. Published continuously since
               establishment at the Central Campus.
             </p>
@@ -83,7 +84,7 @@ export default function Footer() {
             </span>
           </div>
         </div>
-      </div>
+      </PageContainer>
     </footer>
   );
 }

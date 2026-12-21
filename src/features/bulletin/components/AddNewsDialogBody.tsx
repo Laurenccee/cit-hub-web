@@ -4,8 +4,10 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
+import { useConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { Loading02Icon, PlusSignIcon, FloppyDiskIcon, Delete02Icon } from "@hugeicons/core-free-icons";
+import { PlusSignIcon, FloppyDiskIcon, Delete02Icon } from "@hugeicons/core-free-icons";
+import { Spinner } from "@/components/ui/spinner";
 import type { ContentType, NewsItem } from "../types";
 import type { NewsFormData } from "../schema/news";
 import { addNewsAction, updateNewsAction, deleteNewsAction } from "../action";
@@ -43,6 +45,7 @@ export default function AddNewsDialogBody({
 }: AddNewsDialogBodyProps) {
   const isEdit = mode === "update";
   const [isDeleting, setIsDeleting] = useState(false);
+  const { confirm, dialog: confirmDialog } = useConfirmDialog();
 
   const initialValues: NewsFormData = news
     ? {
@@ -78,7 +81,13 @@ export default function AddNewsDialogBody({
 
   const handleDelete = async () => {
     if (!news?.id) return;
-    if (!window.confirm("Are you sure you want to delete this article? This action cannot be undone.")) {
+    if (
+      !(await confirm({
+        title: "Delete article",
+        description:
+          "Are you sure you want to delete this article? This action cannot be undone.",
+      }))
+    ) {
       return;
     }
     setIsDeleting(true);
@@ -135,7 +144,7 @@ export default function AddNewsDialogBody({
               ? isEdit ? "Saving..." : "Publishing..."
               : isEdit ? "Save Changes" : "Publish"}
             {isPending ? (
-              <HugeiconsIcon icon={Loading02Icon} className="animate-spin" />
+              <Spinner />
             ) : isEdit ? (
               <HugeiconsIcon icon={FloppyDiskIcon} />
             ) : (
@@ -144,6 +153,7 @@ export default function AddNewsDialogBody({
           </Button>
         </div>
       </DialogFooter>
+      {confirmDialog}
     </>
   );
 }

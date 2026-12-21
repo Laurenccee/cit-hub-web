@@ -3,6 +3,7 @@ import ProfileEditCard from '@/features/personnel/components/ProfileEditCard';
 import PersonnelCardSkeleton from '@/features/personnel/components/skeletons/PersonnelCardSkeleton';
 import { getPersonnelPageData, getCurrentUserPersonnel } from '@/features/personnel/action/queries';
 import { PageContainer, PageHeader, PageSection } from '@/components/layouts/PageLayout';
+import { unwrapQueryResult } from '@/types/action';
 
 export default async function ProfileEditPage() {
     const [pageData, personnelResult] = await Promise.all([
@@ -11,7 +12,7 @@ export default async function ProfileEditPage() {
     ]);
 
     const { ranks, designations } = pageData;
-    const personnel = personnelResult.success ? personnelResult.data : null;
+    const personnel = unwrapQueryResult(personnelResult);
 
     return (
         <PageSection>

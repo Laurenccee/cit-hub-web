@@ -59,7 +59,7 @@ export function EventDetailsCard({ event }: { event: EventItem }) {
             </dd>
           </div>
           <DetailCell label="Date &amp; Time">
-            {formatFullDate(event.start_date, event.end_date)}
+            {formatFullDate(event.start_date, event.end_date ?? undefined)}
           </DetailCell>
           <DetailCell label="Location">
             {event.location ?? "CIT Campus"}

@@ -1,5 +1,3 @@
-"use client";
-
 import { Building2, Calendar, GraduationCap } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { PanelHeader } from "@/components/shared/PanelHeader";

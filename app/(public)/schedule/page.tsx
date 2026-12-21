@@ -15,13 +15,15 @@ import {
   resolveClassSectionId,
 } from "@/features/schedule/action/queries";
 import { Masthead } from "@/components/layouts/Masthead";
+import { PageContainer } from "@/components/layouts/PageLayout";
 import { DeskDispatchTicker } from "@/components/layouts/DeskDispatchTicker";
 import { mastheadDateline } from "@/utils/formatters";
 import { ROLES } from "@/utils/constants/roles";
-import ScheduleClient from "./ScheduleClient";
+import { unwrapQueryResult } from "@/types/action";
+import ScheduleClient from "@/features/schedule/components/ScheduleClient";
 import type {
   ClassSchedule,
-  StudentOption,
+  ScheduleUserInfo,
   StudentSubjectEnrollment,
   Subject,
 } from "@/features/schedule/types";
@@ -44,19 +46,9 @@ const TIME_SLOTS: string[] = [
   "17:00",
 ];
 
-export interface ScheduleUserInfo {
-  id?: string;
-  name: string;
-  identifier: string;
-  role: "student" | "faculty" | "admin" | "guest";
-  subtitle: string;
-  /** Secondary line: RFID, employee ID, or office note. */
-  detail?: string | null;
-  /** The student's resolved class section for the term, when it exists. */
-  classSectionId?: string | null;
-}
+type Relation<T> = T | T[] | null;
 
-interface StudentRow {
+interface ScheduleStudentRow {
   id: string;
   student_id: string | null;
   first_name: string;
@@ -66,24 +58,30 @@ interface StudentRow {
   major_id: string | null;
   year_level: string | null;
   section: string | null;
-  courses?: { name: string; code: string } | null;
-  majors?: { name: string; code: string } | null;
+  courses: Relation<{ code: string; name: string }>;
+  majors: Relation<{ code: string; name: string }>;
 }
 
-interface PersonnelRow {
+interface SchedulePersonnelRow {
   id: string;
   first_name: string;
   last_name: string;
-  employee_id: string | null;
-  ranks?: { name: string } | null;
-  designations?: { name: string } | null;
+  employee_id: string;
+  ranks: Relation<{ name: string }>;
+  designations?: Relation<{ name: string }>;
+}
+
+function firstRelation<T>(value: Relation<T>): T | null {
+  return Array.isArray(value) ? value[0] ?? null : value;
 }
 
 export default async function SchedulePage() {
   const current = await getCurrentUserProfile();
-  const roleId = (current?.profile?.role_id as number) ?? null;
+  const roleId = current?.profile?.role_id ?? null;
   const isAdmin = roleId === ROLES.ADMIN;
   const supabase = await createClient();
+  const schemaStatus = await getScheduleSchemaStatus();
+  const scheduleAvailable = schemaStatus === "ready";
 
   let userInfo: ScheduleUserInfo = {
     name: "Public Reading Room",
@@ -97,7 +95,7 @@ export default async function SchedulePage() {
   let defaultSectionId: string | null = null;
 
   if (roleId === ROLES.STUDENT && current?.user) {
-    const [{ data }, timetable] = await Promise.all([
+    const [studentResult, timetableResult] = await Promise.all([
       supabase
         .from("students")
         .select(
@@ -105,12 +103,22 @@ export default async function SchedulePage() {
         )
         .eq("id", current.user.id)
         .maybeSingle(),
-      getStudentTimetable(current.user.id, ACADEMIC_YEAR),
+      scheduleAvailable
+        ? getStudentTimetable(current.user.id, ACADEMIC_YEAR)
+        : Promise.resolve(null),
     ]);
 
-    const student = data as unknown as StudentRow | null;
+    if (studentResult.error) throw new Error(studentResult.error.message);
+    const studentRow: ScheduleStudentRow | null = studentResult.data;
+    const student = studentRow
+      ? {
+          ...studentRow,
+          courses: firstRelation(studentRow.courses),
+          majors: firstRelation(studentRow.majors),
+        }
+      : null;
 
-    if (student) {
+    if (student && scheduleAvailable) {
       defaultSectionId = await resolveClassSectionId(
         {
           course_id: student.course_id,
@@ -150,12 +158,13 @@ export default async function SchedulePage() {
       };
     }
 
-    if (timetable.success) {
-      personalSchedules = timetable.data.classSchedule;
-      personalEnrollments = timetable.data.enrollments;
+    if (timetableResult) {
+      const timetable = unwrapQueryResult(timetableResult);
+      personalSchedules = timetable.classSchedule;
+      personalEnrollments = timetable.enrollments;
     }
   } else if (roleId === ROLES.FACULTY && current?.user) {
-    const [{ data }, load] = await Promise.all([
+    const [personResult, scheduleResult] = await Promise.all([
       supabase
         .from("personnel")
         .select(
@@ -163,10 +172,20 @@ export default async function SchedulePage() {
         )
         .eq("id", current.user.id)
         .maybeSingle(),
-      getFacultySchedule(current.user.id, ACADEMIC_YEAR),
+      scheduleAvailable
+        ? getFacultySchedule(current.user.id, ACADEMIC_YEAR)
+        : Promise.resolve(null),
     ]);
 
-    const person = data as unknown as PersonnelRow | null;
+    if (personResult.error) throw new Error(personResult.error.message);
+    const personRow: SchedulePersonnelRow | null = personResult.data;
+    const person = personRow
+      ? {
+          ...personRow,
+          ranks: firstRelation(personRow.ranks),
+          designations: firstRelation(personRow.designations ?? null),
+        }
+      : null;
 
     userInfo = {
       id: current.user.id,
@@ -184,21 +203,26 @@ export default async function SchedulePage() {
       detail: person?.ranks?.name ?? null,
     };
 
-    if (load.success) {
-      personalSchedules = load.data;
+    if (scheduleResult) {
+      personalSchedules = unwrapQueryResult(scheduleResult);
     }
   } else if (isAdmin && current?.user) {
-    const [{ data }, load] = await Promise.all([
+    const [personResult, scheduleResult] = await Promise.all([
       supabase
         .from("personnel")
         .select("id, first_name, last_name, employee_id, ranks ( name )")
         .eq("id", current.user.id)
         .maybeSingle(),
-      // Admins may also carry a teaching load; their default view is their own.
-      getFacultySchedule(current.user.id, ACADEMIC_YEAR),
+      scheduleAvailable
+        ? getFacultySchedule(current.user.id, ACADEMIC_YEAR)
+        : Promise.resolve(null),
     ]);
 
-    const person = data as unknown as PersonnelRow | null;
+    if (personResult.error) throw new Error(personResult.error.message);
+    const personRow: SchedulePersonnelRow | null = personResult.data;
+    const person = personRow
+      ? { ...personRow, ranks: firstRelation(personRow.ranks) }
+      : null;
 
     userInfo = {
       id: current.user.id,
@@ -215,8 +239,8 @@ export default async function SchedulePage() {
       detail: "Full read and write access to the class register.",
     };
 
-    if (load.success) {
-      personalSchedules = load.data;
+    if (scheduleResult) {
+      personalSchedules = unwrapQueryResult(scheduleResult);
     }
   }
 
@@ -233,17 +257,18 @@ export default async function SchedulePage() {
     getCourseOptions(),
     getMajorOptions(),
     getFacultyOptions(),
-    getClassSections(ACADEMIC_YEAR),
-    getAllClassSchedules(ACADEMIC_YEAR),
+    scheduleAvailable
+      ? getClassSections(ACADEMIC_YEAR)
+      : Promise.resolve(null),
+    scheduleAvailable
+      ? getAllClassSchedules(ACADEMIC_YEAR)
+      : Promise.resolve(null),
     // Only admins see the whole exception register. Students and faculty get
     // their own enrollments from the personal timetable above, so another
     // student's rows never reach the client.
-    isAdmin
+    isAdmin && scheduleAvailable
       ? getAllStudentEnrollments(ACADEMIC_YEAR)
-      : Promise.resolve({
-          success: true as const,
-          data: [] as StudentSubjectEnrollment[],
-        }),
+      : Promise.resolve(null),
   ]);
 
   // The student directory includes names and student numbers, so it is only
@@ -251,18 +276,22 @@ export default async function SchedulePage() {
   // class counts instead.
   const studentsResult = isAdmin
     ? await getStudentOptions()
-    : { success: true as const, data: [] as StudentOption[] };
+    : null;
 
-  const subjects: Subject[] = subjectsResult.success ? subjectsResult.data : [];
-  const courses = coursesResult.success ? coursesResult.data : [];
-  const majors = majorsResult.success ? majorsResult.data : [];
-  const faculty = facultyResult.success ? facultyResult.data : [];
-  const students = studentsResult.success ? studentsResult.data : [];
-  const classSections = sectionsResult.success ? sectionsResult.data : [];
-  const allSchedules = allSchedulesResult.success ? allSchedulesResult.data : [];
+  const subjects: Subject[] = unwrapQueryResult(subjectsResult);
+  const courses = unwrapQueryResult(coursesResult);
+  const majors = unwrapQueryResult(majorsResult);
+  const faculty = unwrapQueryResult(facultyResult);
+  const students = studentsResult ? unwrapQueryResult(studentsResult) : [];
+  const classSections = sectionsResult
+    ? unwrapQueryResult(sectionsResult)
+    : [];
+  const allSchedules = allSchedulesResult
+    ? unwrapQueryResult(allSchedulesResult)
+    : [];
   const enrollments = isAdmin
-    ? enrollmentsResult.success
-      ? enrollmentsResult.data
+    ? enrollmentsResult
+      ? unwrapQueryResult(enrollmentsResult)
       : []
     : personalEnrollments;
 
@@ -270,7 +299,6 @@ export default async function SchedulePage() {
     defaultSectionId = classSections[0]?.id ?? null;
   }
 
-  const schemaStatus = await getScheduleSchemaStatus();
   const schemaNotice =
     schemaStatus === "missing"
       ? {
@@ -310,7 +338,7 @@ export default async function SchedulePage() {
         right={todayFormatted}
       />
 
-      <main className="mx-auto w-full max-w-7xl space-y-8 px-4 py-6 sm:px-8">
+      <PageContainer className="gap-8 py-6">
         {schemaNotice ? (
           <section
             role="status"
@@ -344,7 +372,7 @@ export default async function SchedulePage() {
           enrollments={enrollments}
           defaultSectionId={defaultSectionId}
         />
-      </main>
+      </PageContainer>
     </div>
   );
 }
