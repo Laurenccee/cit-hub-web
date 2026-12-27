@@ -86,7 +86,7 @@ export function MobileNav({
                         className={cn(
                           "flex items-center justify-between gap-3 border-b border-foreground/15 px-2 py-3 outline-none transition-colors last:border-b-0",
                           active
-                            ? "bg-foreground text-background"
+                            ? "bg-primary text-primary-foreground"
                             : "hover:bg-secondary hover:text-foreground focus-visible:bg-secondary focus-visible:text-foreground",
                         )}
                       >
@@ -94,7 +94,7 @@ export function MobileNav({
                           <span
                             className={cn(
                               "font-teletype text-[10px] font-bold tracking-label-wide",
-                              active ? "text-background/60" : "text-muted-foreground",
+                              active ? "text-primary-foreground/70" : "text-muted-foreground",
                             )}
                           >
                             {String(index + 1).padStart(2, "0")}

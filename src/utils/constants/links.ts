@@ -1,11 +1,11 @@
 import { ROLES } from "./roles";
 
 const NAV_LINKS = [
-  { label: "Home", href: "/home" },
+  { label: "Dashboard", href: "/home" },
   { label: "Bulletin", href: "/bulletin" },
   { label: "Schedule", href: "/schedule" },
   { label: "Events", href: "/events" },
-  { label: "Personnels", href: "/personnel" },
+  { label: "Personnel", href: "/personnel" },
   { label: "Pioneers", href: "/pioneers" },
   {
     label: "Students",

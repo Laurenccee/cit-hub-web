@@ -103,7 +103,7 @@ function NavLinks({
   return (
     <nav
       aria-label="Primary"
-      className="hidden h-8 items-stretch divide-x-2 divide-foreground border-2 border-foreground bg-card lg:flex"
+      className="hidden items-center gap-1 lg:flex"
     >
       {links.map(({ label, href }) => {
         // Prefix match keeps the desk lit on nested routes (/events/[slug]).
@@ -115,10 +115,10 @@ function NavLinks({
             href={href}
             aria-current={active ? "page" : undefined}
             className={cn(
-              "flex items-center px-2.5 font-teletype text-[10px] font-bold uppercase tracking-label-wide outline-none transition-colors",
+              "inline-flex h-8 items-center border-2 px-3 font-teletype text-label font-bold uppercase tracking-label-wide outline-none transition-[background-color,color,border-color,box-shadow,transform] focus-visible:ring-2 focus-visible:ring-ring/40",
               active
-                ? "bg-foreground text-background"
-                : "text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:bg-secondary focus-visible:text-foreground",
+                ? "border-foreground bg-primary text-primary-foreground press-shadow-sm"
+                : "border-transparent text-foreground/80 hover:bg-secondary hover:text-foreground focus-visible:bg-secondary focus-visible:text-foreground",
             )}
           >
             {label}

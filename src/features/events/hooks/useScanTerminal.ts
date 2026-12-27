@@ -25,12 +25,21 @@ import {
   findStudentByUid,
   getRosterSyncedAt,
   listPendingTaps,
+  moveTapToDeadLetter,
   removePendingTap,
   replaceRoster,
   toCachedStudent,
   type PendingTap,
 } from "../lib/offline-db";
-import { buildTapOutcome, classifyReplay, isAppliedForEvent, isAppliedTap } from "../lib/scan-tap-outcome";
+import {
+  attemptQueuedTap,
+  buildServerErrorOutcome,
+  buildTapOutcome,
+  classifyReplay,
+  isAppliedForEvent,
+  isAppliedTap,
+  isTransportError,
+} from "../lib/scan-tap-outcome";
 
 interface UseScanTerminalOptions {
   eventId: string;
@@ -41,16 +50,14 @@ interface UseScanTerminalOptions {
 
 const LIST_LIMIT = 50;
 
-/** Replay one queued tap; null means the server could not be reached. */
+/** Replay one queued tap, separating transport outages from server errors. */
 async function sendQueuedTap(tap: PendingTap) {
-  try {
-    return await logDeskCheckinAction(tap.eventId, tap.cardUid, tap.direction, {
-      clientId: tap.id,
-      clientTimestamp: tap.clientTimestamp,
-    });
-  } catch {
-    return null;
-  }
+  return attemptQueuedTap(tap, (queued) =>
+    logDeskCheckinAction(queued.eventId, queued.cardUid, queued.direction, {
+      clientId: queued.id,
+      clientTimestamp: queued.clientTimestamp,
+    }),
+  );
 }
 
 /** Merge polled rows into the visible list: fresh rows win, newest first. */
@@ -154,8 +161,21 @@ export function useScanTerminal({
         const outcome = buildTapOutcome(result, identifier, direction);
         setScan(outcome.scan);
         setLastResult(outcome.lastResult);
-      } catch {
-        await queueOfflineTap(identifier, clientId, clientTimestamp);
+      } catch (error) {
+        console.error("Desk check-in failed:", error);
+        if (isTransportError(error)) {
+          await queueOfflineTap(identifier, clientId, clientTimestamp);
+          return;
+        }
+        const cached = await findStudentByUid(identifier).catch(() => null);
+        const outcome = buildServerErrorOutcome(
+          error,
+          identifier,
+          cached,
+          clientTimestamp,
+        );
+        setScan(outcome.scan);
+        setLastResult(outcome.lastResult);
       }
     },
     [eventId, direction, applyTapResult, queueOfflineTap],
@@ -227,16 +247,23 @@ export function useScanTerminal({
     try {
       const taps = await listPendingTaps();
       for (const tap of taps) {
-        const result = await sendQueuedTap(tap);
+        const attempt = await sendQueuedTap(tap);
         // Still unreachable — leave the rest queued for the next attempt.
-        if (!result) break;
+        if (attempt.kind === "unreachable") break;
 
-        const verdict = classifyReplay(result);
+        // Server threw a deterministic error — dead-letter the poison tap so
+        // later scans in the queue can proceed.
+        if (attempt.kind === "server_error") {
+          await moveTapToDeadLetter(tap, attempt.reason);
+          continue;
+        }
+
+        const verdict = classifyReplay(attempt.result);
         // Anything but a clean sync or a permanent rejection stays queued.
         if (verdict === "retry") break;
         await removePendingTap(tap.id);
-        if (verdict === "synced" && isAppliedForEvent(result, eventId)) {
-          applyTapResult(result.record, result.student, tap.direction);
+        if (verdict === "synced" && isAppliedForEvent(attempt.result, eventId)) {
+          applyTapResult(attempt.result.record, attempt.result.student, tap.direction);
         }
       }
     } finally {

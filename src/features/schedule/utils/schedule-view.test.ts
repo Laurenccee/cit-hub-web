@@ -14,6 +14,8 @@ import {
   getDefaultScheduleScope,
   schedulesOverlapInMinutes,
   segmentsForSchedule,
+  summarizeDailyHours,
+  summarizeFacultyLoad,
   summarizeSchedule,
 } from "./schedule-view";
 import { scheduleDialogReducer } from "./schedule-dialog-state";
@@ -370,5 +372,61 @@ describe("dynamic time slots, minute overlaps, and cross-recess spans", () => {
         section: "B",
       }),
     ).toBe("BSIT-3B");
+  });
+});
+
+describe("daily cadence and faculty load summaries", () => {
+  it("computes hours per day, busiest day, span, and free days", () => {
+    const slots = [
+      schedule("m1", { day_of_week: "MON", start_time: "08:00", end_time: "09:30" }),
+      schedule("w1", { day_of_week: "WED", start_time: "10:00", end_time: "12:00" }),
+      schedule("w2", { day_of_week: "WED", start_time: "13:00", end_time: "14:00" }),
+    ];
+
+    const cadence = summarizeDailyHours(slots);
+    expect(cadence.busiestDay?.day).toBe("WED");
+    expect(cadence.busiestDay?.hours).toBe(3);
+    expect(cadence.earliestStart).toBe("08:00");
+    expect(cadence.latestEnd).toBe("14:00");
+    expect(cadence.freeDays).toBe(4);
+  });
+
+  it("groups handled class sections and advised cohorts for faculty", () => {
+    const secA = section("sec-a", "m-mt", {
+      year_level: "2nd Year",
+      section: "A",
+      adviser_id: "faculty-1",
+      student_count: 34,
+      majors: { id: "m-mt", code: "MT", name: "Mechanical Tech" },
+    });
+    const secB = section("sec-b", "m-et", {
+      year_level: "1st Year",
+      section: "B",
+      adviser_id: "faculty-2",
+      student_count: 28,
+      majors: { id: "m-et", code: "ET", name: "Electrical Tech" },
+    });
+
+    const slots = [
+      schedule("s1", {
+        class_section_id: "sec-a",
+        subject_id: "subj-1",
+        start_time: "08:00",
+        end_time: "10:00",
+      }),
+      schedule("s2", {
+        class_section_id: "sec-b",
+        subject_id: "subj-2",
+        day_of_week: "TUE",
+        start_time: "09:00",
+        end_time: "10:30",
+      }),
+    ];
+
+    const facultyLoad = summarizeFacultyLoad(slots, [secA, secB], "faculty-1");
+    expect(facultyLoad.handledClasses).toHaveLength(2);
+    expect(facultyLoad.handledClasses.map((c) => c.label)).toEqual(["ET-1B", "MT-2A"]);
+    expect(facultyLoad.advisedSections).toEqual([secA]);
+    expect(facultyLoad.totalStudentsReached).toBe(62);
   });
 });

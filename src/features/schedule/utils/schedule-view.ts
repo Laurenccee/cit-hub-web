@@ -1,11 +1,13 @@
-import type {
-  ClassSchedule,
-  ClassSection,
-  CourseOption,
-  MajorOption,
-  ScheduleUserInfo,
-  Subject,
+import {
+  DAYS_OF_WEEK,
+  type ClassSchedule,
+  type ClassSection,
+  type CourseOption,
+  type MajorOption,
+  type ScheduleUserInfo,
+  type Subject,
 } from "../types";
+import { matchesCohort, type CohortTarget } from "./cohort";
 
 export const DEFAULT_TIME_SLOTS: string[] = [
   "08:00",
@@ -113,25 +115,18 @@ export function deriveScheduleView(
     filters.studentYearLevel &&
     filters.studentSection,
   );
+  const selectedCohort = {
+    course_id: filters.studentCourseId,
+    major_id: filters.studentMajorId || null,
+    year_level: filters.studentYearLevel,
+    section: filters.studentSection,
+  };
+  const matchesSelectedCohort = (target: CohortTarget) =>
+    matchesCohort(selectedCohort, target);
+
   const matchingSections =
     filters.scope === "students" && cohortFilterActive
-      ? classSections.filter(
-        (section) =>
-          (filters.studentCourseId
-            ? section.course_id === filters.studentCourseId
-            : true) &&
-          (filters.studentMajorId
-            ? section.major_id === filters.studentMajorId
-            : hasMajorsForCourse
-              ? true
-              : !section.major_id) &&
-          (filters.studentYearLevel
-            ? section.year_level === filters.studentYearLevel
-            : true) &&
-          (filters.studentSection
-            ? section.section === filters.studentSection
-            : true),
-      )
+      ? classSections.filter(matchesSelectedCohort)
       : [];
 
   let displayedSchedules: ClassSchedule[];
@@ -145,17 +140,7 @@ export function deriveScheduleView(
       : [];
   } else {
     displayedSchedules = cohortFilterActive
-      ? allSchedules.filter(
-        (schedule) =>
-          schedule.course_id === filters.studentCourseId &&
-          (filters.studentMajorId
-            ? schedule.major_id === filters.studentMajorId
-            : hasMajorsForCourse
-              ? true
-              : !schedule.major_id) &&
-          schedule.year_level === filters.studentYearLevel &&
-          schedule.section === filters.studentSection,
-      )
+      ? allSchedules.filter(matchesSelectedCohort)
       : [];
   }
 
@@ -540,4 +525,157 @@ export function segmentsForSchedule(
     false,
   );
   return single ? [single] : [];
+}
+
+export interface DailyCadenceItem {
+  day: string;
+  label: string;
+  hours: number;
+  slots: number;
+}
+
+export interface DailyCadenceSummary {
+  days: DailyCadenceItem[];
+  busiestDay: DailyCadenceItem | null;
+  earliestStart: string | null;
+  latestEnd: string | null;
+  freeDays: number;
+}
+
+/** Summarize scheduled hours and slot counts per day across MON–SAT. */
+export function summarizeDailyHours(
+  schedules: ClassSchedule[],
+): DailyCadenceSummary {
+  const minutesByDay = new Map<string, number>();
+  const slotsByDay = new Map<string, number>();
+  let minStart: number | null = null;
+  let maxEnd: number | null = null;
+
+  for (const row of schedules) {
+    const start = toMinutes(row.start_time);
+    const end = toMinutes(row.end_time);
+    const duration = Math.max(0, end - start);
+    minutesByDay.set(
+      row.day_of_week,
+      (minutesByDay.get(row.day_of_week) ?? 0) + duration,
+    );
+    slotsByDay.set(
+      row.day_of_week,
+      (slotsByDay.get(row.day_of_week) ?? 0) + 1,
+    );
+    if (minStart === null || start < minStart) minStart = start;
+    if (maxEnd === null || end > maxEnd) maxEnd = end;
+  }
+
+  const days: DailyCadenceItem[] = DAYS_OF_WEEK.map((d) => ({
+    day: d.value,
+    label: d.label,
+    hours: Number(((minutesByDay.get(d.value) ?? 0) / 60).toFixed(1)),
+    slots: slotsByDay.get(d.value) ?? 0,
+  }));
+
+  let busiestDay: DailyCadenceItem | null = null;
+  for (const item of days) {
+    if (item.hours > 0 && (!busiestDay || item.hours > busiestDay.hours)) {
+      busiestDay = item;
+    }
+  }
+
+  return {
+    days,
+    busiestDay,
+    earliestStart: minStart !== null ? formatMinutes(minStart) : null,
+    latestEnd: maxEnd !== null ? formatMinutes(maxEnd) : null,
+    freeDays: days.filter((d) => d.slots === 0).length,
+  };
+}
+
+export interface HandledClassSummary {
+  section: ClassSection | null;
+  sectionId: string;
+  label: string;
+  subjectCount: number;
+  slotCount: number;
+  weeklyHours: number;
+  studentCount: number;
+}
+
+export interface FacultyLoadSummary {
+  handledClasses: HandledClassSummary[];
+  advisedSections: ClassSection[];
+  totalStudentsReached: number;
+}
+
+/** Group a faculty timetable by handled class section and list advised cohorts. */
+export function summarizeFacultyLoad(
+  schedules: ClassSchedule[],
+  classSections: ClassSection[],
+  facultyId?: string,
+): FacultyLoadSummary {
+  const sectionLookup = new Map(classSections.map((s) => [s.id, s]));
+  const grouped = new Map<
+    string,
+    {
+      section: ClassSection | null;
+      label: string;
+      subjects: Set<string>;
+      slotCount: number;
+      minutes: number;
+      studentCount: number;
+    }
+  >();
+
+  for (const row of schedules) {
+    const matched = sectionLookup.get(row.class_section_id) ?? null;
+    const entry = grouped.get(row.class_section_id) ?? {
+      section: matched,
+      label: matched
+        ? formatSection(matched)
+        : formatCohortCode({
+          courseCode: row.courses?.code,
+          majorCode: row.majors?.code,
+          yearLevel: row.year_level,
+          section: row.section,
+        }),
+      subjects: new Set<string>(),
+      slotCount: 0,
+      minutes: 0,
+      studentCount: matched?.student_count ?? 0,
+    };
+
+    entry.subjects.add(row.subject_id);
+    entry.slotCount += 1;
+    entry.minutes += Math.max(
+      0,
+      toMinutes(row.end_time) - toMinutes(row.start_time),
+    );
+    grouped.set(row.class_section_id, entry);
+  }
+
+  const handledClasses: HandledClassSummary[] = [...grouped.entries()]
+    .map(([sectionId, entry]) => ({
+      sectionId,
+      section: entry.section,
+      label: entry.label,
+      subjectCount: entry.subjects.size,
+      slotCount: entry.slotCount,
+      weeklyHours: Number((entry.minutes / 60).toFixed(1)),
+      studentCount: entry.studentCount,
+    }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+
+  const advisedSections = facultyId
+    ? classSections.filter((s) => s.adviser_id === facultyId)
+    : [];
+
+  const totalStudentsReached = handledClasses.reduce(
+    (sum, item) => sum + item.studentCount,
+    0,
+  );
+
+  return {
+    handledClasses,
+    advisedSections,
+    totalStudentsReached,
+  };
 }

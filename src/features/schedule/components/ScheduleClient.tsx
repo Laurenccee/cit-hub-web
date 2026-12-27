@@ -36,6 +36,13 @@ import ScheduleProfileCard from "./ScheduleProfileCard";
 import ScheduleSummary from "./ScheduleSummary";
 import ScheduleTimetable from "./ScheduleTimetable";
 import ScheduleViewControls from "./ScheduleViewControls";
+import {
+  RegistrarDeskCardSkeleton,
+  ScheduleProfileCardSkeleton,
+  ScheduleSummarySkeleton,
+  ScheduleTimetableSkeleton,
+  ScheduleViewControlsSkeleton,
+} from "./skeletons";
 
 interface ScheduleClientProps {
   userInfo: ScheduleUserInfo;
@@ -53,6 +60,8 @@ interface ScheduleClientProps {
   personalSchedules: ClassSchedule[];
   enrollments: StudentSubjectEnrollment[];
   defaultSectionId: string | null;
+  /** When true, renders loading skeletons instead of real content. */
+  isLoading?: boolean;
 }
 
 export default function ScheduleClient({
@@ -71,6 +80,7 @@ export default function ScheduleClient({
   personalSchedules,
   enrollments,
   defaultSectionId,
+  isLoading = false,
 }: ScheduleClientProps) {
   const router = useRouter();
   const { confirm, dialog: confirmDialog } = useConfirmDialog();
@@ -369,6 +379,19 @@ export default function ScheduleClient({
     }
   };
 
+  const handleJumpToSection = (target: ClassSection) => {
+    setViewScope("students");
+    setStudentCourseId(target.course_id ?? "");
+    setStudentMajorId(target.major_id ?? "");
+    setStudentYearLevel(target.year_level);
+    setStudentSection(target.section);
+  };
+
+  const handleJumpToPersonal = () => {
+    clearFilters();
+    setViewScope(defaultScope);
+  };
+
   const activeSectionId =
     selectedSection?.id ?? defaultSectionId ?? classSections[0]?.id ?? "";
 
@@ -390,139 +413,164 @@ export default function ScheduleClient({
 
   return (
     <div className="space-y-6 font-press-serif">
-      <ScheduleProfileCard
-        userInfo={userInfo}
-        academicYear={academicYear}
-        printedDate={printedDate}
-        viewLabel={viewLabel}
-        defaultSection={defaultSection}
-        totalCredits={scheduleSummary.totalCredits}
-        subjectCount={scheduleSummary.subjectRows.length}
-        scheduleCount={displayedSchedules.length}
-        facultyClassCount={scheduleSummary.facultyClassCount}
-        totalWeeklyHours={scheduleSummary.totalWeeklyHours}
-        classSectionCount={classSections.length}
-        allScheduleCount={allSchedules.length}
-        enrollmentCount={enrollments.length}
-        catalogSubjectCount={subjects.length}
-        onPrint={handlePrint}
-      />
-
-      <ScheduleViewControls
-        viewLabel={viewLabel}
-        scheduleCount={displayedSchedules.length}
-        subjectCount={scheduleSummary.subjectRows.length}
-        classCount={classSections.length}
-        hasActiveFilters={hasActiveFilters}
-        isAdmin={isAdmin}
-        enrollmentCount={enrollments.length}
-        viewScope={viewScope}
-        scopeOptions={scopeOptions}
-        onViewScopeChange={setViewScope}
-        showCohortFilters={viewScope === "students"}
-        faculty={faculty}
-        selectedSectionId={selectedSection?.id ?? ""}
-        quickSectionOptions={quickSectionOptions}
-        onQuickSectionChange={handleQuickSectionChange}
-        studentCourseId={studentCourseId}
-        studentMajorId={studentMajorId}
-        studentYearLevel={studentYearLevel}
-        studentSection={studentSection}
-        selectedFacultyId={selectedFacultyId}
-        studentCourseOptions={studentCourseOptions}
-        studentMajorOptions={studentMajorOptions}
-        studentYearOptions={studentYearOptions}
-        studentSectionOptions={studentSectionOptions}
-        hasMajorsForCourse={hasMajorsForCourse}
-        onStudentCourseChange={handleStudentCourseChange}
-        onStudentMajorChange={handleStudentMajorChange}
-        onStudentYearChange={handleStudentYearChange}
-        onStudentSectionChange={setStudentSection}
-        onFacultyChange={setSelectedFacultyId}
-        onClearFilters={clearFilters}
-        onOpenRoster={() => openDialog({ kind: "roster" })}
-      />
-
-      {isAdmin ? (
-        <div className="print:hidden">
-          <RegistrarDeskCard
-            classSections={classSections}
-            subjects={subjects}
-            students={students}
-            allSchedules={allSchedules}
-            onCreateSection={openCreateSection}
-            onCreateSubject={openCreateSubject}
-            onCreateAssignment={() => openCreateAssignment()}
-            onCreateEnrollment={openCreateEnrollment}
+      {isLoading ? (
+        <>
+          <ScheduleProfileCardSkeleton />
+          <ScheduleViewControlsSkeleton />
+          {isAdmin ? (
+            <div className="print:hidden">
+              <RegistrarDeskCardSkeleton />
+            </div>
+          ) : null}
+          <ScheduleTimetableSkeleton />
+          <ScheduleSummarySkeleton />
+        </>
+      ) : (
+        <>
+          <ScheduleProfileCard
+            userInfo={userInfo}
+            academicYear={academicYear}
+            printedDate={printedDate}
+            viewLabel={viewLabel}
+            defaultSection={defaultSection}
+            totalCredits={scheduleSummary.totalCredits}
+            subjectCount={scheduleSummary.subjectRows.length}
+            scheduleCount={displayedSchedules.length}
+            facultyClassCount={scheduleSummary.facultyClassCount}
+            totalWeeklyHours={scheduleSummary.totalWeeklyHours}
+            classSectionCount={classSections.length}
+            allScheduleCount={allSchedules.length}
+            enrollmentCount={enrollments.length}
+            catalogSubjectCount={subjects.length}
+            onPrint={handlePrint}
           />
-        </div>
-      ) : null}
 
-      <ScheduleTimetable
-        schedules={displayedSchedules}
-        timeSlots={timeSlots}
-        viewLabel={viewLabel}
-        isAdmin={isAdmin}
-        lockedNotice={lockedNotice}
-        onSelectSlot={(schedule, conflicts) =>
-          openDialog({ kind: "slotDetail", schedule, conflicts })
-        }
-        onCreateAtSlot={(dayOfWeek, startTime, endTime) =>
-          openCreateAssignment({ dayOfWeek, startTime, endTime })
-        }
-        onDelete={handleDeleteAssignment}
-      />
+          <ScheduleViewControls
+            viewLabel={viewLabel}
+            scheduleCount={displayedSchedules.length}
+            subjectCount={scheduleSummary.subjectRows.length}
+            classCount={classSections.length}
+            hasActiveFilters={hasActiveFilters}
+            isAdmin={isAdmin}
+            enrollmentCount={enrollments.length}
+            viewScope={viewScope}
+            scopeOptions={scopeOptions}
+            onViewScopeChange={setViewScope}
+            showCohortFilters={viewScope === "students"}
+            faculty={faculty}
+            selectedSectionId={selectedSection?.id ?? ""}
+            quickSectionOptions={quickSectionOptions}
+            onQuickSectionChange={handleQuickSectionChange}
+            studentCourseId={studentCourseId}
+            studentMajorId={studentMajorId}
+            studentYearLevel={studentYearLevel}
+            studentSection={studentSection}
+            selectedFacultyId={selectedFacultyId}
+            studentCourseOptions={studentCourseOptions}
+            studentMajorOptions={studentMajorOptions}
+            studentYearOptions={studentYearOptions}
+            studentSectionOptions={studentSectionOptions}
+            hasMajorsForCourse={hasMajorsForCourse}
+            onStudentCourseChange={handleStudentCourseChange}
+            onStudentMajorChange={handleStudentMajorChange}
+            onStudentYearChange={handleStudentYearChange}
+            onStudentSectionChange={setStudentSection}
+            onFacultyChange={setSelectedFacultyId}
+            onClearFilters={clearFilters}
+            onOpenRoster={() => openDialog({ kind: "roster" })}
+          />
 
-      <ScheduleSummary
-        academicYear={academicYear}
-        role={userInfo.role}
-        subjects={subjects}
-        classSections={classSections}
-        allSchedules={allSchedules}
-        enrollments={enrollments}
-        subjectRows={scheduleSummary.subjectRows}
-        totalCredits={scheduleSummary.totalCredits}
-        lectureHours={scheduleSummary.lectureHours}
-        labHours={scheduleSummary.labHours}
-        totalWeeklyHours={scheduleSummary.totalWeeklyHours}
-        totalStudents={totalStudents}
-        onEditSubject={(subject) =>
-          openDialog({ kind: "subject", subject })
-        }
-        onEditAssignment={(assignment) =>
-          openDialog({ kind: "assignment", assignment })
-        }
-        onCreateSubject={openCreateSubject}
-        onEditSection={(section) =>
-          openDialog({ kind: "section", section })
-        }
-        onDeleteSection={handleDeleteSection}
-      />
+          {isAdmin ? (
+            <div className="print:hidden">
+              <RegistrarDeskCard
+                classSections={classSections}
+                subjects={subjects}
+                students={students}
+                allSchedules={allSchedules}
+                onCreateSection={openCreateSection}
+                onCreateSubject={openCreateSubject}
+                onCreateAssignment={() => openCreateAssignment()}
+                onCreateEnrollment={openCreateEnrollment}
+              />
+            </div>
+          ) : null}
 
-      <footer className="flex flex-col items-center justify-between gap-2 border-t-2 border-foreground pt-3 font-teletype text-2xs text-muted-foreground uppercase sm:flex-row print:border-black print:text-black">
-        <span>Official Class Timetable • College of Industrial Technology</span>
-        <span>
-          {viewLabel} • Term AY {academicYear}
-        </span>
-      </footer>
+          <ScheduleTimetable
+            schedules={displayedSchedules}
+            timeSlots={timeSlots}
+            viewLabel={viewLabel}
+            isAdmin={isAdmin}
+            lockedNotice={lockedNotice}
+            onSelectSlot={(schedule, conflicts) =>
+              openDialog({ kind: "slotDetail", schedule, conflicts })
+            }
+            onCreateAtSlot={(dayOfWeek, startTime, endTime) =>
+              openCreateAssignment({ dayOfWeek, startTime, endTime })
+            }
+            onDelete={handleDeleteAssignment}
+          />
 
-      <ScheduleDialogs
-        activeDialog={activeDialog}
-        onOpen={openDialog}
-        onClose={closeDialog}
-        onSuccess={handleRefresh}
-        onDeleteAssignment={handleDeleteAssignment}
-        isAdmin={isAdmin}
-        academicYear={academicYear}
-        courses={courses}
-        majors={majors}
-        faculty={faculty}
-        students={students}
-        classSections={sectionOptions}
-        subjects={subjects}
-        enrollments={enrollments}
-      />
-      {confirmDialog}
+          <ScheduleSummary
+            academicYear={academicYear}
+            role={userInfo.role}
+            userId={userInfo.id}
+            viewScope={viewScope}
+            viewLabel={viewLabel}
+            hasActiveFilters={hasActiveFilters}
+            defaultSection={defaultSection}
+            selectedSection={selectedSection}
+            subjects={subjects}
+            classSections={classSections}
+            allSchedules={allSchedules}
+            displayedSchedules={displayedSchedules}
+            enrollments={enrollments}
+            subjectRows={scheduleSummary.subjectRows}
+            totalCredits={scheduleSummary.totalCredits}
+            lectureHours={scheduleSummary.lectureHours}
+            labHours={scheduleSummary.labHours}
+            totalWeeklyHours={scheduleSummary.totalWeeklyHours}
+            totalStudents={totalStudents}
+            onJumpToSection={handleJumpToSection}
+            onJumpToPersonal={handleJumpToPersonal}
+            onEditSubject={(subject) =>
+              openDialog({ kind: "subject", subject })
+            }
+            onEditAssignment={(assignment) =>
+              openDialog({ kind: "assignment", assignment })
+            }
+            onCreateSubject={openCreateSubject}
+            onEditSection={(section) =>
+              openDialog({ kind: "section", section })
+            }
+            onDeleteSection={handleDeleteSection}
+          />
+
+          <footer className="flex flex-col items-center justify-between gap-2 border-t-2 border-foreground pt-3 font-teletype text-2xs text-muted-foreground uppercase sm:flex-row print:border-black print:text-black">
+            <span>Official Class Timetable • College of Industrial Technology</span>
+            <span>
+              {viewLabel} • Term AY {academicYear}
+            </span>
+          </footer>
+
+          <ScheduleDialogs
+            activeDialog={activeDialog}
+            onOpen={openDialog}
+            onClose={closeDialog}
+            onSuccess={handleRefresh}
+            onDeleteAssignment={handleDeleteAssignment}
+            isAdmin={isAdmin}
+            academicYear={academicYear}
+            courses={courses}
+            majors={majors}
+            faculty={faculty}
+            students={students}
+            classSections={sectionOptions}
+            subjects={subjects}
+            enrollments={enrollments}
+          />
+          {confirmDialog}
+        </>
+      )}
     </div>
   );
 }

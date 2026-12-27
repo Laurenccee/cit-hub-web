@@ -6,11 +6,14 @@ import { normalizeUid } from "../utils";
 /**
  * Local-first storage for the check-in desk.
  *
- * Two stores:
+ * Stores:
  *  - `roster`      the student list, keyed by canonical card UID, so a tap
  *                  resolves without a network round trip.
  *  - `pendingTaps` taps that could not reach the server, replayed in order
  *                  once the connection is back.
+ *  - `failedTaps`  dead-lettered taps that failed deterministically on the
+ *                  server so they do not stall the retry queue.
+ *  - `meta`        key/value metadata such as the last roster sync timestamp.
  *
  * Every entry point is a no-op when IndexedDB is unavailable (SSR, private
  * browsing, storage disabled), so callers can treat a miss as "fall back to
@@ -18,9 +21,10 @@ import { normalizeUid } from "../utils";
  */
 
 const DB_NAME = "cit-hub-desk";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const ROSTER_STORE = "roster";
 const QUEUE_STORE = "pendingTaps";
+const FAILED_STORE = "failedTaps";
 const META_STORE = "meta";
 const ROSTER_SYNCED_AT = "rosterSyncedAt";
 
@@ -37,6 +41,13 @@ export interface PendingTap {
   direction: "in" | "out";
   /** When the tap happened here, which may predate the replay. */
   clientTimestamp: string;
+}
+
+export interface FailedTap extends PendingTap {
+  /** ISO timestamp when the replay permanently failed on the server. */
+  failedAt: string;
+  /** Server error message recorded for diagnostics. */
+  reason: string;
 }
 
 let dbPromise: Promise<IDBDatabase> | null = null;
@@ -58,6 +69,9 @@ function openDb(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains(QUEUE_STORE)) {
         db.createObjectStore(QUEUE_STORE, { keyPath: "id" });
+      }
+      if (!db.objectStoreNames.contains(FAILED_STORE)) {
+        db.createObjectStore(FAILED_STORE, { keyPath: "id" });
       }
       if (!db.objectStoreNames.contains(META_STORE)) {
         db.createObjectStore(META_STORE);
@@ -147,6 +161,29 @@ export async function listPendingTaps(): Promise<PendingTap[]> {
 export async function removePendingTap(id: string) {
   if (!hasIndexedDb()) return;
   await run(QUEUE_STORE, "readwrite", (store) => store.delete(id));
+}
+
+/**
+ * Move a poison tap out of the retry queue into `failedTaps` so it cannot
+ * block subsequent valid taps while still preserving diagnostics locally.
+ */
+export async function moveTapToDeadLetter(tap: PendingTap, reason: string) {
+  if (!hasIndexedDb()) return;
+  const db = await openDb();
+  const entry: FailedTap = {
+    ...tap,
+    failedAt: new Date().toISOString(),
+    reason,
+  };
+
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction([QUEUE_STORE, FAILED_STORE], "readwrite");
+    tx.objectStore(FAILED_STORE).put(entry);
+    tx.objectStore(QUEUE_STORE).delete(tap.id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error);
+  });
 }
 
 export async function countPendingTaps(): Promise<number> {

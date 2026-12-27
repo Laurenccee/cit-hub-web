@@ -1,5 +1,10 @@
 import { createClient } from "@/lib/supabase/server";
 import { type QueryResult } from "@/types/action";
+import {
+  countStudentsBySection,
+  findSectionForStudent,
+  type CohortIdentity,
+} from "../utils/cohort";
 import type {
   ClassSchedule,
   ClassSection,
@@ -177,8 +182,8 @@ async function fetchPersonnelMap(
     success: true,
     data: Object.fromEntries(
       people.map((p) => [
-      p.id,
-      { first_name: p.first_name, last_name: p.last_name },
+        p.id,
+        { first_name: p.first_name, last_name: p.last_name },
       ]),
     ),
   };
@@ -319,12 +324,7 @@ export async function getSubjects(): Promise<QueryResult<Subject[]>> {
  * Returns null when no matching section exists for the term.
  */
 export async function resolveClassSectionId(
-  student: {
-    course_id?: string | null;
-    major_id?: string | null;
-    year_level?: string | null;
-    section?: string | null;
-  },
+  student: CohortIdentity,
   academicYear: string,
 ): Promise<string | null> {
   if (!student.year_level || !student.section) return null;
@@ -332,7 +332,7 @@ export async function resolveClassSectionId(
   const supabase = await createClient();
   let query = supabase
     .from("class_sections")
-    .select("id")
+    .select("id, course_id, major_id, year_level, section")
     .eq("academic_year", academicYear)
     .eq("year_level", student.year_level)
     .eq("section", student.section);
@@ -340,45 +340,19 @@ export async function resolveClassSectionId(
   query = student.course_id
     ? query.eq("course_id", student.course_id)
     : query.is("course_id", null);
-  query = student.major_id
-    ? query.eq("major_id", student.major_id)
-    : query.is("major_id", null);
 
-  const { data, error } = await query.limit(1).maybeSingle();
+  if (!student.major_id) {
+    query = query.is("major_id", null);
+  }
+
+  const { data, error } = await query;
 
   if (error) {
     console.error("Error resolving class section:", error.message);
     throw new Error(error.message);
   }
 
-  if (data?.id) return data.id;
-
-  // Fallback: if student has a major specified but the class section is general
-  // (major_id is null), match against the general cohort.
-  if (student.major_id) {
-    let fallback = supabase
-      .from("class_sections")
-      .select("id")
-      .eq("academic_year", academicYear)
-      .eq("year_level", student.year_level)
-      .eq("section", student.section)
-      .is("major_id", null);
-
-    fallback = student.course_id
-      ? fallback.eq("course_id", student.course_id)
-      : fallback.is("course_id", null);
-
-    const { data: fallbackData, error: fallbackError } = await fallback
-      .limit(1)
-      .maybeSingle();
-    if (fallbackError) {
-      console.error("Error resolving fallback class section:", fallbackError.message);
-      throw new Error(fallbackError.message);
-    }
-    if (fallbackData?.id) return fallbackData.id;
-  }
-
-  return null;
+  return findSectionForStudent(student, data ?? [])?.id ?? null;
 }
 
 /** All class sections for a term, with adviser names and derived counts. */
@@ -441,12 +415,8 @@ export async function getClassSections(
     subjectsBySection.set(row.class_section_id, set);
   }
 
-  // Student count per cohort identity.
-  const studentsByCohort = new Map<string, number>();
-  for (const row of students) {
-    const key = cohortKey(row.course_id, row.major_id, row.year_level, row.section);
-    studentsByCohort.set(key, (studentsByCohort.get(key) ?? 0) + 1);
-  }
+  // Student count per resolved class section using the shared cohort rule.
+  const studentsBySection = countStudentsBySection(students, rows);
 
   return {
     success: true,
@@ -458,21 +428,9 @@ export async function getClassSections(
         ? personnelResult.data[row.adviser_id] ?? null
         : null,
       subject_count: subjectsBySection.get(row.id)?.size ?? 0,
-      student_count:
-        studentsByCohort.get(
-          cohortKey(row.course_id, row.major_id, row.year_level, row.section),
-        ) ?? 0,
+      student_count: studentsBySection.get(row.id) ?? 0,
     })),
   };
-}
-
-function cohortKey(
-  courseId: string | null | undefined,
-  majorId: string | null | undefined,
-  yearLevel: string | null | undefined,
-  section: string | null | undefined,
-): string {
-  return [courseId ?? "", majorId ?? "", yearLevel ?? "", section ?? ""].join("|");
 }
 
 /** ── Timetables ────────────────────────────────────────────────────── */
@@ -508,19 +466,19 @@ export async function getStudentTimetable(
   const supabase = await createClient();
 
   const [studentResult, enrollmentResult, allAssignments] = await Promise.all([
-      supabase
-        .from("students")
-        .select("id, course_id, major_id, year_level, section")
-        .eq("id", studentId)
-        .maybeSingle(),
-      supabase
-        .from("student_subject_enrollments")
-        .select(ENROLLMENT_SELECT)
-        .eq("student_id", studentId)
-        .eq("academic_year", academicYear)
-        .order("created_at", { ascending: false }),
-      fetchAssignments({ academicYear }),
-    ]);
+    supabase
+      .from("students")
+      .select("id, course_id, major_id, year_level, section")
+      .eq("id", studentId)
+      .maybeSingle(),
+    supabase
+      .from("student_subject_enrollments")
+      .select(ENROLLMENT_SELECT)
+      .eq("student_id", studentId)
+      .eq("academic_year", academicYear)
+      .order("created_at", { ascending: false }),
+    fetchAssignments({ academicYear }),
+  ]);
 
   if (studentResult.error) {
     console.error("Error fetching timetable student:", studentResult.error.message);
@@ -633,10 +591,10 @@ function mapEnrollments(rows: RawEnrollmentRow[]): StudentSubjectEnrollment[] {
       const section = firstRelation(row.class_sections);
       return section
         ? {
-            ...section,
-            courses: firstRelation(section.courses),
-            majors: firstRelation(section.majors),
-          }
+          ...section,
+          courses: firstRelation(section.courses),
+          majors: firstRelation(section.majors),
+        }
         : null;
     })(),
   }));

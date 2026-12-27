@@ -13,7 +13,18 @@ export const getCurrentUserProfile = cache(async () => {
     } = await supabase.auth.getUser();
     if (!user) return null;
 
-    const { data: profile } = await supabase.from('profiles').select('role_id').eq('id', user.id).single();
+    const { data: profile, error: profileError } = await supabase
+        .from('profiles')
+        .select('role_id')
+        .eq('id', user.id)
+        .single();
 
-    return { user, profile };
+    if (profileError) {
+        console.error('Error fetching current user profile:', profileError.message, {
+            userId: user.id,
+            code: profileError.code,
+        });
+    }
+
+    return { user, profile, profileError };
 });
